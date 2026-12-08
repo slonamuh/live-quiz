@@ -1,0 +1,33 @@
+{
+  // Terminal → Run Task…   Build: Cmd+Shift+B.   Tests: Run Task → "Run all tests".
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Set up (first time)",
+      "type": "shell",
+      "command": "npm install && npx playwright install chromium && (python3 -c 'import PIL' 2>/dev/null || python3 -m pip install --user pillow)",
+      "problemMatcher": []
+    },
+    {
+      "label": "Build pages",
+      "type": "shell",
+      "command": "python3 tools/build_pages.py",
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Run all tests",
+      "type": "shell",
+      "command": "npm test",
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Preview pages (http://127.0.0.1:8000)",
+      "type": "shell",
+      "command": "python3 -m http.server 8000 --bind 127.0.0.1",
+      "isBackground": true,
+      "problemMatcher": []
+    }
+  ]
+}

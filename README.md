@@ -186,6 +186,8 @@ Claude can also lay the cases out in a doc with three tabs (Questions, Answer ke
 | `docs/llm-instructions.md` | Instructions to give any AI assistant so it writes cases and returns a quiz pack |
 | `docs/pack-format.md` | Quiz pack format |
 | `docs/developer.md` | How it works, building, testing, changing things |
+| `CLAUDE.md` | Project notes Claude reads when you work on this repository in VS Code |
+| `.vscode/`, `.claude/settings.json` | VS Code tasks (set up, build, test, preview) and the commands Claude may run without asking |
 
 ## Credits
 

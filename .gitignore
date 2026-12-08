@@ -1,0 +1,14 @@
+node_modules/
+tests/output/
+__pycache__/
+.DS_Store
+
+# Claude Code: personal settings and notes stay on this computer
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Quiz files contain the answers, and this repository is public.
+# Only open-practice sets in sets/ and the placeholder test fixtures belong here.
+*.quiz.json
+!sets/*.quiz.json
+!tests/fixtures/*.quiz.json

@@ -1,0 +1,23 @@
+{
+  // Built pages: change src/ and run the build instead.
+  "files.readonlyInclude": {
+    "index.html": true,
+    "editor.html": true,
+    "presenter.html": true,
+    "join/index.html": true,
+    "study/index.html": true,
+    "sets/index.json": true
+  },
+  // Search the sources, not the built pages (they repeat src/ plus the inlined libraries).
+  "search.exclude": {
+    "index.html": true,
+    "editor.html": true,
+    "join/index.html": true,
+    "study/index.html": true,
+    "tests/output": true,
+    "node_modules": true
+  },
+  "editor.formatOnSave": false,
+  // Notice changes made on github.com (uploaded sets or pages).
+  "git.autofetch": true
+}

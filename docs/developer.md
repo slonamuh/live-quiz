@@ -113,6 +113,8 @@ npm install                    # PeerJS, qrcode-generator (+ the local relay and
 python3 tools/build_pages.py   # src/player → index.html, src/join → join/index.html, src/editor → editor.html, src/study → study/index.html, + presenter.html forwarder and sets/index.json
 ```
 
+In VS Code the same steps are tasks (*Terminal → Run Task…*): **Set up (first time)**, **Build pages** (Cmd+Shift+B), **Run all tests** and **Preview pages** (http://127.0.0.1:8000). The built pages open read-only there; change `src/` and rebuild. `CLAUDE.md` holds the project rules for Claude.
+
 The build inlines both libraries (no CDN needed in class), syntax-checks every script with `node --check`, and refuses to write a page that looks like it contains quiz data.
 
 The build also inlines the shared parts from `src/shared/` at their `/*__NAME__*/` placeholders: `theme.css` (the palette, font, `.btn` buttons, the page links, the keyboard focus ring and `.vh` for file inputs kept reachable by Tab; every page), `theme-dark.css` (the dark palette; the phone pages only), `pack.js` (the pack checker) and `labs.js` / `labs.css` (the lab values sheet). Colours come from the theme's variables (`--accent`, `--soft`, `--track`, `--warn-ink`…); text on a solid accent, green or red fill uses `--accent-ink`, which turns dark in dark mode so it stays readable.
