@@ -116,6 +116,8 @@ figure.qimg figcaption{color:var(--muted);font-size:.8rem;margin-top:.3rem}
 .explain ul.why li{padding:.35rem .6rem;border-radius:8px}
 .explain ul.why li.top{background:var(--bad-soft)}
 .explain ul.why b{display:inline-block;width:1.4rem}
+.explain ul.why figure.qimg{margin:.4rem 0 .1rem 1.4rem;text-align:left}
+.explain ul.why figure.qimg img{max-height:26vh}
 .tag{font-style:normal;font-size:.78rem;font-weight:700;color:var(--bad);margin-left:.3rem;white-space:nowrap}
 .obj{margin-top:1rem;padding-top:.7rem;border-top:1px dashed var(--line)}
 .link{background:none;border:0;color:var(--accent);text-decoration:underline;padding:0;margin-top:.8rem;font-size:.9rem}
@@ -2638,7 +2640,7 @@ var qrcode = function() {
 <script>
 (function(){
 'use strict';
-var BUILD = 'v22 · 2026-11-19';                      // filled in by tools/build_pages.py
+var BUILD = 'v23 · 2026-12-18';                      // filled in by tools/build_pages.py
 var LET = 'ABCDEFGH'.split('');
 function letters(n){ return LET.slice(0, n); }
 var app = document.getElementById('app');
@@ -2756,6 +2758,10 @@ function topicOf(q){
   return t.map(function(x){ return typeof x === 'string' ? x.trim() : ''; }).filter(Boolean).slice(0, 3);
 }
 function conceptOf(q){ return q && typeof q.concept === 'string' ? q.concept.trim() : ''; }
+/* Optional "why not" pictures: whyImages maps an option letter to a picture id in images, whyCaptions the letter to
+   its caption. Shown under that option's "why not" line after the answer is revealed. */
+function whyPicOf(q, l){ var w = q && q.whyImages; return w && typeof w === 'object' && !Array.isArray(w) && typeof w[l] === 'string' ? w[l] : ''; }
+function whyCapOf(q, l){ var w = q && q.whyCaptions; return w && typeof w === 'object' && !Array.isArray(w) && typeof w[l] === 'string' ? w[l] : ''; }
 function checkPack(p){
   var errs = [], warns = [];
   if (!p || typeof p !== 'object' || Array.isArray(p)) return { errs: ['This file is not a quiz file.'], warns: [] };
@@ -2772,6 +2778,16 @@ function checkPack(p){
     var ls = letters(q.options.length);
     if (ls.indexOf(q.answer) < 0) errs.push(n + 'the correct answer must be one of ' + ls.join(', ') + '.');
     ['image', 'explainImage'].forEach(function(k){ if (q[k] && !images[q[k]]) errs.push(n + 'picture “' + q[k] + '” is missing from the pack.'); });
+    if (q.whyImages != null) {
+      if (typeof q.whyImages !== 'object' || Array.isArray(q.whyImages)) errs.push(n + 'the “why not” pictures must pair option letters with picture names.');
+      else Object.keys(q.whyImages).forEach(function(l){
+        var id = q.whyImages[l];
+        if (ls.indexOf(l) < 0) errs.push(n + 'a “why not” picture is given for ' + l + ', but there is no option ' + l + '.');
+        else if (typeof id !== 'string' || !images[id]) errs.push(n + 'picture “' + id + '” is missing from the pack.');
+      });
+    }
+    if (q.whyCaptions != null && (typeof q.whyCaptions !== 'object' || Array.isArray(q.whyCaptions) || Object.keys(q.whyCaptions).some(function(l){ return typeof q.whyCaptions[l] !== 'string'; })))
+      errs.push(n + 'the “why not” picture captions must be text.');
     if (q.topic != null && typeof q.topic !== 'string' && !(Array.isArray(q.topic) && q.topic.length <= 3 && q.topic.every(function(t){ return typeof t === 'string'; }))) errs.push(n + 'the topic must be up to 3 names: chapter, subtopic, entry.');
     if (q.concept != null && typeof q.concept !== 'string') errs.push(n + 'the concept must be text.');
     if (!q.explain) warns.push('Case ' + (i+1) + ' has no explanation.');
@@ -3082,7 +3098,9 @@ function maybeAutoClose(){
 
 /* ---------- messages to phones ---------- */
 function imgRef(id, cap){ return id && IMAGES[id] ? { id: PACK_KEY + ':' + id, caption: cap || '', hash: IMG_HASH[id] || '' } : null; }
-function revealOf(q){ return { answer: q.answer, explain: q.explain || '', why: q.why || {}, objective: q.objective || '', image: imgRef(q.explainImage, q.explainCaption) }; }
+function whyIds(q){ var ids = []; letters(q.options.length).forEach(function(l){ var id = l !== q.answer && (q.why || {})[l] ? whyPicOf(q, l) : ''; if (id && IMAGES[id]) ids.push(id); }); return ids; }
+function whyRefs(q){ var o = {}, n = 0; letters(q.options.length).forEach(function(l){ var id = l !== q.answer && (q.why || {})[l] ? whyPicOf(q, l) : ''; if (id && IMAGES[id]) { o[l] = imgRef(id, whyCapOf(q, l)); n++; } }); return n ? o : null; }
+function revealOf(q){ var r = { answer: q.answer, explain: q.explain || '', why: q.why || {}, objective: q.objective || '', image: imgRef(q.explainImage, q.explainCaption) }, w = whyRefs(q); if (w) r.whyImages = w; return r; }
 function caseOf(q){ return { stem: q.stem, lead: q.lead, options: q.options, image: imgRef(q.image, q.imageCaption) }; }
 function stateFor(sid){
   var st = { t:'state', v: 2, title: QUIZ.title, phase: S.phase, qi: S.qi, total: TOTAL, round: S.round, confidence: !!settings.confidence };
@@ -3115,6 +3133,7 @@ function pushImages(sid){
   var q = QUESTIONS[v.qi], ids = [];
   if (q.image) ids.push(q.image);
   if (v.reveal && q.explainImage) ids.push(q.explainImage);
+  if (v.reveal) whyIds(q).forEach(function(id){ if (ids.indexOf(id) < 0) ids.push(id); });
   ids.forEach(function(id){
     var key = PACK_KEY + ':' + id, data = IMAGES[id];
     if (!data || c.sent[key]) return;
@@ -3323,7 +3342,7 @@ function setZoom(id){ zoomId = hasImg(id) ? id : null; showZoom(zoomId); renderP
 function onProjector(id){        // is this picture on the projector right now? (never the explanation picture before the reveal)
   if (!S || ['vote','closed','reveal'].indexOf(S.phase) < 0) return false;
   var q = QUESTIONS[S.qi], expl = S.phase === 'reveal' && !showStem;
-  return (id === q.image && !expl) || (id === q.explainImage && expl);
+  return (id === q.image && !expl) || (expl && (id === q.explainImage || whyIds(q).indexOf(id) >= 0));
 }
 offs.push(function(){ var o = document.querySelector('.zoomover'); if (o) o.remove(); });
 
@@ -3642,7 +3661,7 @@ function explainHtml(){
   return '<div class="ans">Correct answer <b>'+q.answer+'</b><span>'+esc(q.options[ls.indexOf(q.answer)])+'</span></div>'+
     (q.explain ? '<p>'+esc(q.explain)+'</p>' : '') + figHtml(q.explainImage, q.explainCaption) +
     (wl.length ? '<h3>Why not the others</h3><ul class="why">'+
-      wl.map(function(l){ return '<li'+(l===tw?' class="top"':'')+'><b>'+l+'</b>'+esc(why[l])+(l===tw?'<em class="tag">most chosen wrong answer</em>':'')+'</li>'; }).join('')+'</ul>' : '')+
+      wl.map(function(l){ return '<li'+(l===tw?' class="top"':'')+'><b>'+l+'</b>'+esc(why[l])+(l===tw?'<em class="tag">most chosen wrong answer</em>':'')+figHtml(whyPicOf(q, l), whyCapOf(q, l))+'</li>'; }).join('')+'</ul>' : '')+
     (q.objective ? '<p class="obj"><b>Take-home:</b> '+esc(q.objective)+'</p>' : '');
 }
 function renderLeft(){
