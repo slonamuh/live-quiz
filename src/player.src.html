@@ -638,7 +638,7 @@ if (/^(127\.0\.0\.1|localhost)$/.test(params.get('ph') || '')) {
   if (params.get('ps')) { peerOpts.secure = params.get('ps') === '1'; passParams.set('ps', params.get('ps')); }
   if (params.get('pt')) { peerOpts.path = params.get('pt'); passParams.set('pt', params.get('pt')); }
 }
-var ID_PREFIX = 'acsom-livequiz-';
+var ID_PREFIX = 'livequiz-room-';
 
 /* signing key: phones accept only messages signed with it; its fingerprint travels in the QR code / link */
 var KEYPAIR = null, PUB = '', FP = '', CHECK = '', IMG_HASH = {};

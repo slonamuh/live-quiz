@@ -192,7 +192,7 @@ if (/^(127\.0\.0\.1|localhost)$/.test(params.get('ph') || '')) {          // ano
   if (params.get('ps')) peerOpts.secure = params.get('ps') === '1';
   if (params.get('pt')) peerOpts.path = params.get('pt');
 }
-var ID_PREFIX = 'acsom-livequiz-';
+var ID_PREFIX = 'livequiz-room-';
 
 var app = document.getElementById('app'), dock = document.getElementById('dock');
 var peer = null, conn = null, status = 'connecting', st = null, lastRx = 0;

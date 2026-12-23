@@ -14,7 +14,7 @@
                 └──────────────▶  PeerJS server (0.peerjs.com)  ◀──────────┘
 ```
 
-- The **player** registers on the PeerJS server under the id `acsom-livequiz-<code>` (5-character session code) and accepts a data connection from each phone. It is the single source of truth: it holds the pack, the session state and all answers.
+- The **player** registers on the PeerJS server under the id `livequiz-room-<code>` (5-character session code) and accepts a data connection from each phone. It is the single source of truth: it holds the pack, the session state and all answers.
 - The **phone page** reads the code from `?s=CODE`, connects to that id, and shows only what a verified player sends (see *Verifying the teacher's screen*). It never contains questions or answers, so it can be public.
 - **Teacher-only fields.** A pack's `description` and each case's `topic` and `concept` are shown only in the **Contents** list (`casesDialog`, opened from the library or the lobby; it takes the keyboard while open so Enter cannot start the quiz behind it), in the results list at the end (`buildEnd`, also in the projector window) with matching CSV columns, and in the editor. `stateFor` builds the phone messages from an explicit list of fields, so they never reach phones; no screen of a running session renders them (the classroom and two-screen tests check the screens and phones for them).
 - The **player** contains no quiz content either; packs are loaded from the teacher's computer. Both pages are therefore safe on public GitHub Pages.
@@ -78,7 +78,7 @@ A phone that has not been connected for 15 seconds (`HELP_MS`, counted from `los
 
 ### Verifying the teacher's screen
 
-Anyone can register `acsom-livequiz-<code>` on the public PeerJS server while the real player is offline (laptop asleep, tab reloading). Phones therefore never trust the id; they trust a key.
+Anyone can register `livequiz-room-<code>` on the public PeerJS server while the real player is offline (laptop asleep, tab reloading). Phones therefore never trust the id; they trust a key.
 
 - When a session starts, the player creates an **ECDSA P-256 key pair** with WebCrypto. The private key is non-extractable and kept in IndexedDB (`livequiz` → `keys`) so *Continue session* keeps the same key. **New session** makes a new one.
 - **Fingerprint** = the first 16 bytes of SHA-256(raw public key), base64url (22 characters). The QR code and the shared link carry it in the fragment: `…?s=CODE#k=<fingerprint>`. The fragment never reaches a web server.

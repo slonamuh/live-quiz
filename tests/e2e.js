@@ -70,7 +70,10 @@ async function lobbyUrl(P) { await P.waitForSelector('#code'); await P.waitForSe
   await P.setInputFiles('#file', path.join(FIX, 'broken.quiz.json'));
   await P.waitForFunction(() => document.querySelector('#loaderr').textContent.includes('Case 1: needs 2 to 8'));
   assert(true, 'broken pack is rejected, naming the question and the problem');
-  await P.setInputFiles('#file', path.join(FIX, 'sample-25.quiz.json'));
+  // As a file saved before the format was renamed (v23 and earlier): it must still open.
+  const oldFile = fs.readFileSync(path.join(FIX, 'sample-25.quiz.json'), 'utf8').replace('"format": "live-quiz"', '"format": "acsom-live-quiz"');
+  assert(oldFile.includes('acsom-live-quiz'), 'the first set is a quiz file with the old format name');
+  await P.setInputFiles('#file', { name: 'old.quiz.json', mimeType: 'application/json', buffer: Buffer.from(oldFile) });
   let url = await lobbyUrl(P);
   assert((await P.textContent('#packinfo')) === '25 cases' && (await P.textContent('#packtitle')).length > 0, 'the top bar shows the loaded set');
   assert(url.startsWith(BASE + '/join/?') && url.includes('ph=127.0.0.1'), 'the QR code opens the phone page (join/); an old remembered address is moved there');

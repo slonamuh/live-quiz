@@ -115,7 +115,7 @@ const waitHead = (p, s) => p.waitForFunction(t => document.getElementById('ht').
   await S.setInputFiles('#file', { name: 'notes.json', mimeType: 'application/json', buffer: Buffer.from('not json') });
   await S.waitForSelector('#homemsg .banner');
   assert((await S.textContent('#homemsg')).includes('is not a quiz file'), 'a file that is not a quiz is refused with a message');
-  await S.setInputFiles('#file', { name: 'broken.quiz.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'acsom-live-quiz', version: 1, questions: [{ stem: 'x', lead: 'y?', options: ['a', 'b'], answer: 'Z' }] })) });
+  await S.setInputFiles('#file', { name: 'broken.quiz.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'live-quiz', version: 1, questions: [{ stem: 'x', lead: 'y?', options: ['a', 'b'], answer: 'Z' }] })) });
   await S.waitForFunction(() => document.getElementById('homemsg').textContent.includes('problems'));
   assert((await S.textContent('#homemsg')).includes('Case 1'), 'a broken quiz file is refused, naming the problem');
   await S.click('#mine [data-forget]');
