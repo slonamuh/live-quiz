@@ -1,0 +1,12 @@
+/* Moving around in a set: Back, Flag, All cases, Next (the phone page in a self-paced exam, and self-study). */
+body.nav .wrap{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
+.dock .in{flex-wrap:wrap}
+.dock .warnmsg{flex:1 0 100%;text-align:center;font-weight:600;padding:0;font-size:.92rem;color:var(--warn-ink)}
+.dock .navrow{margin-bottom:8px;gap:8px}
+.dock .navrow button{min-height:44px;font-size:.92rem;font-weight:600;padding:0 4px;white-space:nowrap;background:none;color:var(--ink);border:1px solid var(--line)}
+.dock .navrow button.on{background:var(--warn-soft);border-color:var(--warn)}
+.saved{margin:.8em 0 0;color:var(--good)}
+.cells{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:10px;margin:14px 0}
+.cell{position:relative;min-height:50px;border-radius:12px;border:2px solid var(--line);background:var(--panel);color:var(--ink);font-weight:700;font-size:1.05rem;cursor:pointer}
+.cell.an{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.cell i{position:absolute;top:-9px;right:-5px;font-style:normal;font-size:.85rem;line-height:1;padding:3px 5px;border-radius:99px;background:var(--warn-soft);color:var(--ink);border:1px solid var(--warn)}

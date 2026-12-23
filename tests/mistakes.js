@@ -37,6 +37,7 @@ const waitHead = (p, s) => p.waitForFunction(t => document.getElementById('ht').
   log('Finish an exam with two mistakes');
   await S.check('#modeExam'); await S.click('#goBtn');
   for (const [i, l] of ['A', 'F', 'A'].entries()) { await waitHead(S, `Exam · Case ${i + 1} of 3`); await pick(l); }
+  await S.waitForSelector('.cells'); await S.click('#finBtn'); await S.waitForSelector('#finWarn'); await S.click('#finBtn');
   await S.waitForSelector('#score');
   assert((await S.textContent('#missCard')).includes('2 cases to practise again'), 'the results offer to practise the missed cases');
   await S.screenshot({ path: `${OUT}/55-study-mistakes.png` });

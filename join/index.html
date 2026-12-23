@@ -91,17 +91,6 @@ header .t{font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;
 .dock button{flex:1;min-height:54px;border-radius:12px;border:0;font-weight:700;font-size:1.05rem;background:var(--accent);color:var(--accent-ink);cursor:pointer}
 .dock button.alt{background:var(--panel);color:var(--ink);border:2px solid var(--accent)}
 .dock button:disabled{opacity:.4;cursor:default}
-body.nav .wrap{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
-.dock .in{flex-wrap:wrap}
-.dock .warnmsg{flex:1 0 100%;padding:0;font-size:.92rem;color:var(--warn-ink)}
-.dock .navrow{margin-bottom:8px;gap:8px}
-.dock .navrow button{min-height:44px;font-size:.92rem;font-weight:600;padding:0 4px;white-space:nowrap;background:none;color:var(--ink);border:1px solid var(--line)}
-.dock .navrow button.on{background:var(--warn-soft);border-color:var(--warn)}
-.saved{margin:.8em 0 0;color:var(--good)}
-.cells{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:10px;margin:14px 0}
-.cell{position:relative;min-height:50px;border-radius:12px;border:2px solid var(--line);background:var(--panel);color:var(--ink);font-weight:700;font-size:1.05rem;cursor:pointer}
-.cell.an{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.cell i{position:absolute;top:-9px;right:-5px;font-style:normal;font-size:.85rem;line-height:1;padding:3px 5px;border-radius:99px;background:var(--warn-soft);color:var(--ink);border:1px solid var(--warn)}
 .dock .msg{flex:1;text-align:center;font-weight:600;padding:8px 0}
 .explain h3{margin:16px 0 6px;font-size:1rem}
 .why{list-style:none;margin:0;padding:0}
@@ -134,6 +123,19 @@ figure.qimg figcaption{color:var(--muted);font-size:.85rem;margin-top:4px}
 .help ul{margin:.5rem 0 0;padding-left:1.2rem}
 .help li{margin:.3rem 0}
 .join button{width:100%;margin-top:12px;min-height:54px;border-radius:12px;border:0;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:1.1rem}
+/* Moving around in a set: Back, Flag, All cases, Next (the phone page in a self-paced exam, and self-study). */
+body.nav .wrap{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
+.dock .in{flex-wrap:wrap}
+.dock .warnmsg{flex:1 0 100%;text-align:center;font-weight:600;padding:0;font-size:.92rem;color:var(--warn-ink)}
+.dock .navrow{margin-bottom:8px;gap:8px}
+.dock .navrow button{min-height:44px;font-size:.92rem;font-weight:600;padding:0 4px;white-space:nowrap;background:none;color:var(--ink);border:1px solid var(--line)}
+.dock .navrow button.on{background:var(--warn-soft);border-color:var(--warn)}
+.saved{margin:.8em 0 0;color:var(--good)}
+.cells{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:10px;margin:14px 0}
+.cell{position:relative;min-height:50px;border-radius:12px;border:2px solid var(--line);background:var(--panel);color:var(--ink);font-weight:700;font-size:1.05rem;cursor:pointer}
+.cell.an{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.cell i{position:absolute;top:-9px;right:-5px;font-style:normal;font-size:.85rem;line-height:1;padding:3px 5px;border-radius:99px;background:var(--warn-soft);color:var(--ink);border:1px solid var(--warn)}
+
 /* lab values sheet (NBME reference values), opened from the header during a question */
 .labbtn{flex:none;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:4px 12px;font-weight:700;font-size:.9rem;cursor:pointer}
 .labbtn.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}

@@ -62,6 +62,7 @@ const waitHead = (p, s) => p.waitForFunction(t => document.getElementById('ht').
   await S.click('#goBtn'); await waitHead(S, 'Exam · Case 4');
   assert((await num()) === fourth, 'after closing the page the run goes on in the same shuffled order');
   seen = seen.concat(await run('Exam', 4, N, 5));
+  await S.waitForSelector('.cells'); await S.click('#finBtn'); await S.waitForSelector('#finWarn'); await S.click('#finBtn');
   await S.waitForSelector('#score');
   assert(seen.join() !== inSet && sorted(seen) === inSet, 'every case comes once, in another order (' + seen.join(' ') + ')');
   assert((await S.textContent('#score')) === `${N - 1} / ${N}`, 'the score is right');
