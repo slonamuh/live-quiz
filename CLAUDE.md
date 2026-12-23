@@ -43,7 +43,7 @@ npx playwright install chromium          # once, for the tests
 python3 -m pip install --user pillow     # once, for tests/editor.js (picture checks)
 
 npm run build                            # src → built pages, node --check on every script, leak scan
-npm test                                 # all 8 suites, about 2–3 minutes; screenshots go to tests/output/
+npm test                                 # all 9 suites, about 2–3 minutes; screenshots go to tests/output/
 node tests/study.js                      # one suite
 ```
 

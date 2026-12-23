@@ -72,6 +72,10 @@ After the end, in either pace, a phone may ask for one case from its results wit
 - The explanation picture is never sent to the projector before the reveal; any picture enlarged on the laptop is mirrored only if `onProjector(id)` is true at that moment.
 - No answers, keys or phone ids leave the laptop window except as the counts and letters in `view.S.answers`, which stay inside the same browser.
 
+### When a phone cannot connect
+
+A phone that has not been connected for 15 seconds (`HELP_MS`, counted from `lostAt`) adds a help box to its screen (`helpHtml`). `status` `waiting` means the relay knows no player with that code, so it says to check the code; any other status means the direct connection does not open, so it names VPNs and the network. The box goes as soon as the teacher's screen is verified. `tests/connection.js` covers both, by blocking WebRTC in one phone.
+
 ### Verifying the teacher's screen
 
 Anyone can register `acsom-livequiz-<code>` on the public PeerJS server while the real player is offline (laptop asleep, tab reloading). Phones therefore never trust the id; they trust a key.

@@ -91,7 +91,7 @@ The top bar of the player's first page and of the editor links the teacher pages
 
 1. **GitHub Pages is on**: repository *Settings → Pages → Deploy from a branch → main → / (root)*.
 2. **Google Drive for desktop** (optional but convenient): create a folder such as *Quiz files*. It appears in the file picker, so loading a set is two clicks.
-3. **Test on the real network**: open the player, scan with two phones, one on the school Wi-Fi and one on mobile data, and answer one question. Some campus networks block direct phone-to-laptop connections; see Troubleshooting.
+3. **Test on the real network**: open the player, scan with two phones, one on the school Wi-Fi and one on mobile data, and answer one question. Turn off any VPN on the laptop first. Some campus networks block direct phone-to-laptop connections; see Troubleshooting.
 
 ## Before each class
 
@@ -155,10 +155,11 @@ Claude can also lay the cases out in a doc with three tabs (Questions, Answer ke
 | --- | --- | --- |
 | Player corner stays **Connecting…** or shows **Can't reach server** | The player cannot reach the PeerJS server. Hover over it for the exact error. | Open the player from its **https address** in **Chrome** (not as a local file, not in Safari). Check the internet connection. |
 | Player shows **This browser can't secure the session here** | The player was opened without https or in an old browser. | Open it from its https address in Chrome. |
-| Phone says **Waiting for the teacher's screen** | The phone reached the server but no player is open with that code. | Make sure the player tab is open and shows the same code; rescan the QR code shown now. |
+| Phone says **Waiting for the teacher's screen** | The phone reached the server but no player is open with that code. | Make sure the player tab is open and shows the same code; rescan the QR code shown now. After 15 seconds the phone gives this advice itself. |
 | Phone says **This isn't your teacher's screen** | The phone reached something that could not prove it is your player: an old QR code or link, a mistyped check code, or someone holding your session code. | Students scan the QR code on the projector again or reopen your current link. If the player shows **Another device is holding this session's code**, press **Move to a new code** and have everyone rescan. |
 | Player shows **Another device is holding this session's code** | The code is still registered elsewhere, e.g. the player is open in another tab or on another computer, or someone took it while your laptop was asleep. | Close the other tab if there is one; otherwise press **Move to a new code** (the quiz continues where it was) and have students rescan. |
 | Phone says **This browser can't join safely** | A very old browser without the security features the check needs. | Use an up-to-date Chrome or Safari. |
+| Phone says **Can't connect? Try this** | After 15 seconds the phone still has no direct connection to the laptop. Often a **VPN**, on the phone or on the laptop, or the network is in the way. | Turn off the VPN on the phone, or switch between Wi-Fi and mobile data, then load the page again. If many phones say this, turn off any VPN on the **laptop** first. |
 | Phones join on mobile data but not on Wi-Fi | The Wi-Fi blocks direct connections. | Ask students to switch off Wi-Fi for the quiz, or ask IT to allow WebRTC. A server-based version (Firebase) is possible if this is permanent. |
 | **Open projector window** does nothing, or a pop-up message appears | Chrome blocked the new window. | Click the blocked pop-up icon at the right end of the address bar → *Always allow pop-ups* for this site, then press the button again. |
 | The projector shows the laptop's presenter view | The display is mirrored. | Win + P → **Extend** (Mac: Displays → turn mirroring off), then drag the projector window to the projector and press **F**. |
