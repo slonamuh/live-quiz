@@ -25,15 +25,16 @@ function stopAll() { for (const c of children) { try { c.kill(); } catch (e) {} 
 // Run the repository's own checker (tools/make_pack.py) on a saved file: errors, warnings.
 // Picture facts from the repository's Python (Pillow): format and size of a data URI.
 function imageInfo(dataUri) {
-  const out = execFileSync('python3', ['-I', '-c', `import sys, base64, io, json
+  const out = execFileSync('python3', ['-c', `import sys, base64, io, json
 from PIL import Image
 u = sys.stdin.read(); head, b64 = u.split(',', 1); im = Image.open(io.BytesIO(base64.b64decode(b64)))
 print(json.dumps({'format': im.format, 'w': im.size[0], 'h': im.size[1], 'chars': len(u)}))`], { input: dataUri });
   return JSON.parse(out.toString());
 }
-// Test pictures: a large photo-like JPEG and a line drawing (PNG).
+// Test pictures: a large photo-like JPEG and a line drawing (PNG). The drawing has many lines so that PNG is
+// clearly smaller than JPEG in every browser version. No python3 -I here: it would hide a Pillow installed with --user.
 function makeImages() {
-  execFileSync('python3', ['-I', '-c', `import sys
+  execFileSync('python3', ['-c', `import sys
 from PIL import Image, ImageDraw, ImageFilter
 w, h = 2600, 1800
 noise = Image.effect_noise((w, h), 60).filter(ImageFilter.GaussianBlur(1.2))
@@ -41,7 +42,7 @@ grad = Image.linear_gradient('L').resize((w, h))
 photo = Image.merge('RGB', (noise, grad, Image.blend(noise, grad, 0.5)))
 photo.save(sys.argv[1], quality=95)
 d = Image.new('RGB', (1200, 800), 'white'); g = ImageDraw.Draw(d)
-for i in range(0, 1200, 100): g.line([(i, 0), (i, 800)], fill='black', width=3)
+for i in range(0, 1200, 40): g.line([(i, 0), (i, 800)], fill='black', width=3)
 g.rectangle([300, 300, 900, 600], outline='navy', width=8, fill='lightblue'); d.save(sys.argv[2])`, path.join(TMP, 'photo.jpg'), path.join(TMP, 'diagram.png')]);
 }
 function checkWithTool(file) {
