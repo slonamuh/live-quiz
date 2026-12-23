@@ -72,6 +72,10 @@ After the end, in either pace, a phone may ask for one case from its results wit
 - The explanation picture is never sent to the projector before the reveal; any picture enlarged on the laptop is mirrored only if `onProjector(id)` is true at that moment.
 - No answers, keys or phone ids leave the laptop window except as the counts and letters in `view.S.answers`, which stay inside the same browser.
 
+### When a phone cannot connect
+
+A phone that has not been connected for 15 seconds (`HELP_MS`, counted from `lostAt`) adds a help box to its screen (`helpHtml`). `status` `waiting` means the relay knows no player with that code, so it says to check the code; any other status means the direct connection does not open, so it names VPNs and the network. The box goes as soon as the teacher's screen is verified. `tests/connection.js` covers both, by blocking WebRTC in one phone.
+
 ### Verifying the teacher's screen
 
 Anyone can register `acsom-livequiz-<code>` on the public PeerJS server while the real player is offline (laptop asleep, tab reloading). Phones therefore never trust the id; they trust a key.
@@ -103,7 +107,8 @@ Phases: `lobby → vote (round 1) → closed → [vote (round 2) → closed] →
 ### Where state lives
 
 - **Projector window:** nothing; it gets everything from the laptop window. The laptop tab keeps the link id in `sessionStorage['livequiz-view-id']`.
-- **Player:** the session (code, phase, answers) in `localStorage['livequiz-session-v2']`, so a reload offers *Continue session*. Loaded packs are stored in IndexedDB (`livequiz` → `packs`) for the "Recent sets" list, and the session key in `livequiz` → `keys`. Packs from storage are checked again every time they are opened. Settings are in `localStorage['livequiz-settings-v1']`.
+- **Player:** the session (code, phase, answers) in `localStorage['livequiz-session-v2']`, so a reload offers *Continue session* (once the quiz has started, or a phone has joined the lobby). Loaded packs are stored in IndexedDB (`livequiz` → `packs`) for the "Recent sets" list, and the session key in `livequiz` → `keys`. Packs from storage are checked again every time they are opened. Settings are in `localStorage['livequiz-settings-v1']`.
+- **Past results:** IndexedDB `livequiz-results` → `results`, separate from `livequiz` so that the version shared with the editor stays 2. `keepResults()` writes one record per session (key from `S.createdAt`) shortly after each `save()` that has answers, and at once in `finish()`: title, date, mode, class average, the rows of the results screen and the CSV text, but no phone ids.
 - **Phone:** only its random id per session code; the key fingerprint lives in the page address.
 - **Editor:** the unsaved draft in IndexedDB `livequiz-editor`; quizzes handed to the player in `livequiz` → `packs`.
 

@@ -119,6 +119,9 @@ figure.qimg figcaption{color:var(--muted);font-size:.85rem;margin-top:4px}
 .bad{color:var(--bad)}
 .big.bad{font-size:1.4rem}
 .small{font-size:.85rem}
+.help{text-align:left}
+.help ul{margin:.5rem 0 0;padding-left:1.2rem}
+.help li{margin:.3rem 0}
 .join button{width:100%;margin-top:12px;min-height:54px;border-radius:12px;border:0;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:1.1rem}
 /* lab values sheet (NBME reference values), opened from the header during a question */
 .labbtn{flex:none;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:4px 12px;font-weight:700;font-size:.9rem;cursor:pointer}
@@ -203,7 +206,20 @@ var sid = lsGet(SID_KEY);
 if (!sid || !/^[A-Za-z0-9]{6,40}$/.test(sid)) { sid = randomId(18).replace(/[^A-Za-z0-9]/g, 'x'); lsSet(SID_KEY, sid); }
 
 /* ---------- connection ---------- */
-function setStatus(s){ status = s; var d = document.getElementById('dot'); d.className = 'dot' + (s === 'connected' ? ' ok' : s === 'untrusted' ? ' err' : ''); if (!st || s !== 'connected') render(); }
+/* A phone that is still not connected after 15 seconds says what to try. */
+var HELP_MS = 15000, lostAt = Date.now(), helpTimer = setTimeout(render, HELP_MS + 100);
+function helpHtml(){
+  if (status === 'connected' || status === 'untrusted' || Date.now() - lostAt < HELP_MS) return '';
+  if (status === 'waiting') return '<div class="card help" id="help"><b>The teacher’s screen was not found. Try this:</b><ul>'+
+    '<li>Check that the code on the teacher’s screen is still <b>'+esc(CODE)+'</b>.</li><li>If it is different, scan the new QR code.</li></ul></div>';
+  return '<div class="card help" id="help"><b>Can’t connect? Try this:</b><ul>'+
+    '<li>Turn off any VPN on this phone.</li><li>Switch between Wi-Fi and mobile data.</li><li>Then load this page again.</li></ul>'+
+    '<p class="muted small">If many phones can’t join, tell your teacher: a VPN on the laptop, or the network, may be blocking them.</p></div>';
+}
+function setStatus(s){
+  if (s === 'connected') { lostAt = 0; clearTimeout(helpTimer); }
+  else if (!lostAt) { lostAt = Date.now(); clearTimeout(helpTimer); helpTimer = setTimeout(render, HELP_MS + 100); }
+  status = s; var d = document.getElementById('dot'); d.className = 'dot' + (s === 'connected' ? ' ok' : s === 'untrusted' ? ' err' : ''); if (!st || s !== 'connected') render(); }
 function startPeer(){
   if (peer) { try { peer.destroy(); } catch(e){} }
   var p = peer = new peerjs.Peer(peerOpts);
@@ -221,7 +237,7 @@ function openConn(){
   if (status !== 'waiting' && status !== 'untrusted') setStatus(st ? 'reconnecting' : 'connecting');
   var c = conn = peer.connect(ID_PREFIX + CODE.toLowerCase(), { reliable: true, serialization: 'json' });
   c._chain = Promise.resolve(); c._ok = false; c._seq = 0; c._nonce = randomId(16);
-  var guard = setTimeout(function(){ if (c === conn && !c.open) retry(500); }, 9000);
+  var guard = setTimeout(function(){ if (c !== conn || c.open) return; if (status === 'waiting') setStatus(st ? 'reconnecting' : 'connecting'); retry(500); }, 9000);   // the screen is there, but the network is in the way
   c.on('open', function(){
     if (c !== conn) return; clearTimeout(guard); lastRx = Date.now();
     c.send({ t:'hello', sid: sid, nonce: c._nonce });       // the screen must sign this random challenge
@@ -479,10 +495,10 @@ function render(scrollTop){
   if (!st) {
     setDock('');
     var msg = { connecting:'Connecting to the quiz…', verifying:'Checking the teacher’s screen…', reconnecting:'Reconnecting…', waiting:'Waiting for the teacher’s screen…' }[status] || 'Connecting…';
-    app.innerHTML = '<div class="center"><div class="spin"></div><div class="big">'+msg+'</div><p class="muted">Session code <b>'+esc(CODE)+'</b>. Keep this page open.</p></div>';
+    app.innerHTML = '<div class="center"><div class="spin"></div><div class="big">'+msg+'</div><p class="muted">Session code <b>'+esc(CODE)+'</b>. Keep this page open.</p>'+helpHtml()+'</div>';
     return;
   }
-  var offline = status !== 'connected' ? '<div class="banner info">'+(status === 'waiting' ? 'Waiting for the teacher’s screen…' : 'Connection lost — reconnecting…')+'</div>' : '';
+  var offline = status !== 'connected' ? '<div class="banner info">'+(status === 'waiting' ? 'Waiting for the teacher’s screen…' : 'Connection lost — reconnecting…')+'</div>'+helpHtml() : '';
   if (st.phase === 'lobby') {
     setDock('');
     app.innerHTML = offline + '<div class="center"><div class="big">You’re in ✓</div>'+

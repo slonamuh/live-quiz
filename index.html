@@ -137,6 +137,11 @@ figure.qimg figcaption{color:var(--muted);font-size:.8rem;margin-top:.3rem}
 /* library: the page stays one screen tall, so "Load a set" stays centred; a long quiz list scrolls inside its card */
 .libgrid{grid-template-rows:minmax(0,1fr);overflow:hidden}
 .libside{display:flex;flex-direction:column;min-height:0}
+.libside>*{flex:none}
+#pastbox{flex:0 1 auto;min-height:9rem;max-height:45%;display:flex;flex-direction:column;border-top:1px solid var(--line);margin-top:.4rem}
+#pastbox[hidden]{display:none}
+#pastbox h2{margin:.7rem 0 .5rem}
+.pastavg{font-size:1.8rem}
 .libside .recent{flex:1 1 auto;min-height:0;overflow:auto;padding-right:.2rem}
 .rrow{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;padding:.6rem .7rem;border:1px solid var(--line);border-radius:10px}
 .rrow>div:first-child{flex:1 1 13rem;min-width:0}
@@ -2640,7 +2645,7 @@ var qrcode = function() {
 <script>
 (function(){
 'use strict';
-var BUILD = 'v23 · 2026-12-18';                      // filled in by tools/build_pages.py
+var BUILD = 'v23 · 2026-12-23';                      // filled in by tools/build_pages.py
 var LET = 'ABCDEFGH'.split('');
 function letters(n){ return LET.slice(0, n); }
 var app = document.getElementById('app');
@@ -2734,6 +2739,69 @@ var idb = (function(){
   };
 })();
 
+/* ---------- past results: a database of their own, so the one shared with the editor keeps its version ---------- */
+var pastDb = (function(){
+  var dbp = null;
+  function run(mode, fn){
+    if (!dbp) dbp = new Promise(function(res, rej){
+      try { var r = indexedDB.open('livequiz-results', 1);
+        r.onupgradeneeded = function(){ r.result.createObjectStore('results', { keyPath: 'key' }); };
+        r.onsuccess = function(){ res(r.result); }; r.onerror = function(){ rej(r.error); };
+      } catch(e){ rej(e); }
+    });
+    return dbp.then(function(db){ return new Promise(function(res, rej){
+      var t = db.transaction('results', mode), req = fn(t.objectStore('results'));
+      t.oncomplete = function(){ res(req.result); }; t.onerror = t.onabort = function(){ rej(t.error); };
+    }); });
+  }
+  return {
+    put: function(rec){ return run('readwrite', function(s){ return s.put(rec); }); },
+    all: function(){ return run('readonly', function(s){ return s.getAll(); }); },
+    del: function(k){ return run('readwrite', function(s){ return s.delete(k); }); }
+  };
+})();
+function rowsHtml(rows){                            // cases by % correct, with the teacher's topic and concept
+  return rows.map(function(r){ var c = r.pc < 50 ? 'low' : r.pc < 70 ? 'mid' : '', t = r.topic || [], k = r.concept;
+    return '<div class="lbl">'+(r.qi+1)+'</div><div class="hb"><span class="'+c+'" style="width:'+(+r.pc || 0)+'%"></span></div><div class="pc">'+(r.n ? Math.round(r.pc)+'% <small>('+esc(r.n)+')</small>' : '<small>no answers</small>')+'</div>'+
+      (t.length || k ? '<div class="hmeta">'+(t.length ? '<span class="ht">'+t.map(esc).join(' › ')+'</span>' : '')+(k ? '<span class="hk">'+esc(k)+'</span>' : '')+'</div>' : ''); }).join('');
+}
+function saveCsv(text, title, at){
+  var blob = new Blob([text], { type:'text/csv' }), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'quiz-results-' + String(title).toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,40) + '-' + new Date(at).toISOString().slice(0,10) + '.csv';
+  document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+function pastMeta(r){
+  return new Date(r.at).toLocaleString([], { dateStyle:'medium', timeStyle:'short' })+' · '+(r.mode === 'exam' ? 'Exam' : 'Practice')+(r.self ? ', self-paced' : '')+' · '+nOf(r.students, 'student')+' · '+nOf(r.cases, 'case')+(r.ended ? '' : ' · not finished');
+}
+function renderPast(){
+  var box = document.getElementById('pastbox'), el = document.getElementById('past'); if (!el) return;
+  pastDb.all().then(function(list){
+    list = (list || []).sort(function(a,b){ return b.at - a.at; });
+    box.hidden = !list.length;
+    el.innerHTML = list.map(function(r){
+      return '<div class="rrow"><div><div class="rt">'+esc(r.title)+' · '+Math.round(r.avg)+'%</div><div class="rm">'+esc(pastMeta(r))+'</div></div>'+
+        '<button class="btn small" data-past="'+esc(r.key)+'">View</button><button class="btn small" data-pastdel="'+esc(r.key)+'">Remove</button></div>'; }).join('');
+    el.onclick = function(e){
+      var v = e.target.closest('[data-past]'), d = e.target.closest('[data-pastdel]');
+      if (v) list.forEach(function(r){ if (r.key === v.getAttribute('data-past')) pastDialog(r); });
+      if (d && d.hasAttribute('data-sure')) pastDb.del(d.getAttribute('data-pastdel')).then(renderPast, renderPast);
+      else if (d) { d.setAttribute('data-sure', ''); d.textContent = 'Remove for good?'; setTimeout(function(){ d.removeAttribute('data-sure'); d.textContent = 'Remove'; }, 4000); }
+    };
+  }, function(){ box.hidden = true; });
+}
+function pastDialog(r){
+  var o = document.createElement('div'); o.className = 'casesover'; o.id = 'pastover';
+  o.innerHTML = '<div class="cpanel setpanel" role="dialog" aria-modal="true" aria-labelledby="pastT">'+
+    '<div class="chead"><div><h2 id="pastT">'+esc(r.title)+'</h2><p class="rm">'+esc(pastMeta(r))+'</p></div><button class="btn small xbtn" data-close aria-label="Close" title="Close (Esc)">✕</button></div>'+
+    '<div class="cbody"><p><b class="pastavg">'+Math.round(r.avg)+'%</b> class average</p><h3>Cases by % correct (hardest first)</h3><div class="hard">'+rowsHtml(r.rows || [])+'</div></div>'+
+    '<div class="cfoot"><button class="btn" data-pastcsv>Download results (CSV)</button><button class="btn primary" data-close>Close</button></div></div>';
+  function close(){ document.removeEventListener('keydown', onKey); o.remove(); var b = document.querySelector('[data-past="'+r.key+'"]'); if (b) b.focus(); }
+  function onKey(e){ if (e.key === 'Escape') close(); }
+  o.addEventListener('click', function(e){ if (e.target === o || e.target.closest('[data-close]')) close(); else if (e.target.closest('[data-pastcsv]')) saveCsv(r.csv, r.title, r.at); });
+  document.addEventListener('keydown', onKey);
+  document.body.appendChild(o); o.querySelector('[data-close]').focus();
+}
+
 /* ---------- crypto helpers (the presenter proves to phones that it is the real screen) ---------- */
 var HAS_CRYPTO = !!(window.crypto && crypto.subtle && window.TextEncoder);
 function b64u(buf){ var b = new Uint8Array(buf), s = ''; for (var i=0;i<b.length;i++) s += String.fromCharCode(b[i]); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
@@ -2820,14 +2888,15 @@ function library(msgHtml){
         '<div class="loaderr" id="loaderr">'+(msgHtml || '')+'</div></section>'+
       '<section class="card libside"><h2 style="margin-top:0">Recent sets</h2><div class="recent" id="recent"><p class="hint">Loading…</p></div>'+
         '<p class="hint">Sets you load are remembered in this browser on this computer.</p>'+
-        '<p><a class="btn" id="editorLink" href="'+esc(editorUrl())+'">Write or edit a set in the editor</a></p></section>'+
+        '<p><a class="btn" id="editorLink" href="'+esc(editorUrl())+'">Write or edit a set in the editor</a></p>'+
+        '<div id="pastbox" hidden><h2>Past results</h2><div class="recent" id="past"></div></div></section>'+
     '</main><footer></footer></div>';
   var drop = document.getElementById('drop'), inp = document.getElementById('file');
   inp.addEventListener('change', function(){ if (inp.files && inp.files[0]) readFile(inp.files[0]); inp.value = ''; });
   ['dragenter','dragover'].forEach(function(ev){ drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.add('over'); }); });
   ['dragleave','drop'].forEach(function(ev){ drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.remove('over'); }); });
   drop.addEventListener('drop', function(e){ var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) readFile(f); });
-  renderRecent();
+  renderRecent(); renderPast();
 }
 function renderRecent(){
   var el = document.getElementById('recent'); if (!el) return;
@@ -2917,10 +2986,10 @@ function start(pack, key, mode, warns){
     return;
   }
   var saved = store.get(SESSION_KEY);
-  if (saved && saved.packKey && saved.savedAt && Date.now() - saved.savedAt < 12*3600*1000 && (saved.played || []).length) {
+  if (saved && saved.packKey && saved.savedAt && Date.now() - saved.savedAt < 12*3600*1000 && ((saved.played || []).length || Object.keys(saved.everyone || {}).length)) {   // started, or phones have joined the lobby
     idb.get(saved.packKey).then(function(rec){
       if (!rec || !rec.pack) { library('<p class="hint">Your last session used “'+esc(saved.packTitle || 'a set')+'”. Load that file again to continue it, or choose another set.</p>'); return; }
-      var where = saved.phase === 'end' ? 'finished' : saved.phase === 'run' ? 'running self-paced' : 'at case ' + (saved.qi+1) + ' of ' + rec.n;
+      var where = saved.phase === 'end' ? 'finished' : saved.phase === 'run' ? 'running self-paced' : saved.phase === 'lobby' ? 'in the lobby' : 'at case ' + (saved.qi+1) + ' of ' + rec.n;
       app.innerHTML = '<div class="screen"><header class="top"><div class="title">Live quiz · player</div></header><main class="center"><div class="card">'+
         '<h1>Continue the last session?</h1><p><b>'+esc(rec.title)+'</b> — session <b>'+esc(saved.code)+'</b> was '+where+', with '+nOf(Object.keys(saved.everyone||{}).length, 'student')+'. Phones reconnect by themselves if you continue.</p>'+
         '<p><button class="btn primary big" id="resumeBtn">Continue session '+esc(saved.code)+'</button></p>'+
@@ -2991,14 +3060,14 @@ var S = null, conns = {}, peer = null, peerStatus = 'offline';
 var screenKey = '', qrOpen = false, showStem = false, armed = { k:'', t:0 };
 
 function makeCode(){ var a='ABCDEFGHJKMNPQRSTUVWXYZ23456789', s=''; for (var i=0;i<5;i++) s += a[Math.floor(Math.random()*a.length)]; return s; }
-function save(){ if (S && !VIEW) { S.savedAt = Date.now(); store.set(SESSION_KEY, S); } }
+function save(){ if (S && !VIEW) { S.savedAt = Date.now(); store.set(SESSION_KEY, S); clearTimeout(keepTimer); keepTimer = setTimeout(keepResults, 400); } }
 function saveSettings(){ store.set(SETTINGS_KEY, settings); }
 function isArmed(k){ return armed.k === k && Date.now() - armed.t < 4000; }
 function arm(k, rerender){ armed = { k:k, t:Date.now() }; rerender(); setTimeout(function(){ if (armed.k === k) { armed = { k:'', t:0 }; rerender(); } }, 4100); }
 
 function newSession(){
   S = { code: makeCode(), packKey: PACK_KEY, packTitle: QUIZ.title, phase:'lobby', qi:-1, round:1, answers:{}, played:[], deadline:null, everyone:{}, createdAt:Date.now() };
-  conns = {}; save();
+  conns = {}; kept = ''; save();
   loadKeys(false).then(function(){ startPeer(); render(true); }, keyFailure);
 }
 function keyFailure(){ app.innerHTML = '<div class="screen"><header class="top"><div class="title">Live quiz · player</div></header><main class="center"><div class="card"><h1>Can’t secure the session</h1><p>This browser refused to create the session key. Open the player from https://slonamuh.github.io/live-quiz/ in Chrome.</p></div></main><footer></footer></div>'; }
@@ -3180,7 +3249,7 @@ function next(){
   if (S.qi < TOTAL-1) { S.qi++; startVote(1); } else if (isExam()) startReview(); else finish();
 }
 function lastReview(){ return S.played.indexOf(S.qi) === S.played.length - 1; }
-function finish(){ S.phase = 'end'; S.deadline = null; save(); broadcast(); render(true); }
+function finish(){ S.phase = 'end'; S.deadline = null; save(); keepResults(); broadcast(); render(true); }
 function addTime(){ if (S.phase !== 'vote') return; S.deadline = Math.max(S.deadline || Date.now(), Date.now()) + 30000; S.dur = (S.dur || 0) + 30; save(); broadcast(); updateScreen(); }
 function leaveToLibrary(){ store.del(SESSION_KEY); try { if (peer) peer.destroy(); } catch(e){} location.reload(); }
 
@@ -3839,27 +3908,43 @@ function updateRun(){
   el.innerHTML = '<div class="rcol">'+main+late+'</div>'+cases;
   tickTimer(true); updateControls();
 }
-function buildEnd(){
-  var rows = S.played.map(function(qi){ var t = tallyOf(finalBucket(qi), qi), k = t.opts[LQ(qi).indexOf(QUESTIONS[qi].answer)].all; return { qi: qi, n: t.n, pc: t.n ? k*100/t.n : 0 }; });
-  var withVotes = rows.filter(function(r){ return r.n; });
-  var avg = withVotes.length ? withVotes.reduce(function(a,r){ return a + r.pc; }, 0) / withVotes.length : 0;
+/* What the results screen shows, and what "Past results" keeps: class totals only, nothing about a single phone. */
+function resultSummary(){
+  var rows = S.played.map(function(qi){
+    var q = QUESTIONS[qi], t = tallyOf(finalBucket(qi), qi), k = t.opts[LQ(qi).indexOf(q.answer)].all;
+    return { qi: qi, n: t.n, pc: t.n ? k*100/t.n : 0, topic: topicOf(q), concept: conceptOf(q) };
+  });
+  var voted = rows.filter(function(r){ return r.n; });
   rows.sort(function(a,b){ return (!a.n - !b.n) || (a.pc - b.pc); });   // hardest first; cases nobody answered at the end
+  return { rows: rows, avg: voted.length ? voted.reduce(function(a,r){ return a + r.pc; }, 0) / voted.length : null };
+}
+var keepTimer = null, kept = '';                   // '' not yet, 'yes', or 'no' (this browser cannot store them)
+function keepResults(){                             // one record per session, written again as the quiz goes on
+  clearTimeout(keepTimer);
+  if (VIEW || !S || !S.played.length) return;
+  var R = resultSummary(); if (R.avg === null) return;
+  pastDb.put({ key: 's' + S.createdAt, title: String(QUIZ.title || ''), at: S.createdAt, ended: S.phase === 'end', mode: isExam() ? 'exam' : 'practice', self: isSelf(),
+    students: everyoneN(), cases: S.played.length, avg: R.avg, rows: R.rows, csv: csvText() })
+    .then(function(){ kept = 'yes'; keptNote(); }, function(){ kept = 'no'; keptNote(); });
+}
+function keptNote(){ var el = document.getElementById('keptnote'); if (el) el.textContent = kept === 'yes' ? 'Kept in this browser: see Past results on the first page.' : kept === 'no' ? 'This browser can’t keep past results. Download the CSV to save them.' : ''; }
+function buildEnd(){
+  var R = resultSummary(), rows = R.rows, avg = R.avg;
   app.innerHTML =
     '<div class="screen"><header class="top"><div class="title">'+esc(QUIZ.title)+' · results</div><div class="spacer"></div>'+tsizeHtml()+netHtml()+'</header>'+
-    '<main class="endgrid"><section class="card"><div class="avg">'+(withVotes.length ? Math.round(avg)+'%' : '—')+'</div><p>'+(withVotes.length ? 'class average' : 'no answers were recorded')+' · '+nOf(everyoneN(), 'student')+' · '+nOf(S.played.length, 'case')+'</p>'+
-    (withVotes.length ? '<p class="hint">Each student now sees their own score on their phone. Nobody else sees it.</p>' : '')+
+    '<main class="endgrid"><section class="card"><div class="avg">'+(avg !== null ? Math.round(avg)+'%' : '—')+'</div><p>'+(avg !== null ? 'class average' : 'no answers were recorded')+' · '+nOf(everyoneN(), 'student')+' · '+nOf(S.played.length, 'case')+'</p>'+
+    (avg !== null ? '<p class="hint">Each student now sees their own score on their phone. Nobody else sees it.</p>' : '')+
     (VIEW ? '' :
-    '<p><button class="btn primary" data-act="csv">Download results (CSV)</button></p>'+
-    '<p><button class="btn" data-act="newsession">'+(isArmed('new') ? 'Click again to clear these results and start again' : 'Run this set again (new session)')+'</button></p>'+
-    '<p><button class="btn" data-act="change">'+(isArmed('change') ? 'Click again to clear these results and load another set' : 'Load another set')+'</button></p>')+'</section>'+
+    '<p><button class="btn primary" data-act="csv">Download results (CSV)</button></p><p class="hint" id="keptnote"></p>'+
+    '<p><button class="btn" data-act="newsession">'+(isArmed('new') ? (kept === 'yes' ? 'Click again to start a new session' : 'Click again to clear these results and start again') : 'Run this set again (new session)')+'</button></p>'+
+    '<p><button class="btn" data-act="change">'+(isArmed('change') ? (kept === 'yes' ? 'Click again to load another set' : 'Click again to clear these results and load another set') : 'Load another set')+'</button></p>')+'</section>'+
     '<section class="card"><h2 style="margin-top:0">Cases by % correct (hardest first)</h2><div class="hard">'+
-    rows.map(function(r){ var c = r.pc < 50 ? 'low' : r.pc < 70 ? 'mid' : '', t = topicOf(QUESTIONS[r.qi]), k = conceptOf(QUESTIONS[r.qi]);
-      // the case's First Aid topic and concept (teacher-written), shown only here at the end and in the quiz-choosing page
-      return '<div class="lbl">'+(r.qi+1)+'</div><div class="hb"><span class="'+c+'" style="width:'+r.pc+'%"></span></div><div class="pc">'+(r.n ? Math.round(r.pc)+'% <small>('+r.n+')</small>' : '<small>no answers</small>')+'</div>'+
-        (t.length || k ? '<div class="hmeta">'+(t.length ? '<span class="ht">'+t.map(esc).join(' › ')+'</span>' : '')+(k ? '<span class="hk">'+esc(k)+'</span>' : '')+'</div>' : ''); }).join('')+
+    rowsHtml(rows)+
     '</div></section></main>'+(VIEW ? '<footer></footer>' : '<footer class="controls"></footer>')+'</div>';
+  keptNote();
 }
-function downloadCsv(){
+function downloadCsv(){ saveCsv(csvText(), QUIZ.title, Date.now()); }
+function csvText(){
   var maxN = S.played.reduce(function(m, qi){ return Math.max(m, QUESTIONS[qi].options.length); }, 0), LS = letters(maxN);
   var head = ['Case','Correct','R1 answered','R1 % correct'].concat(LS.map(function(l){ return 'R1 '+l; }), ['R2 answered','R2 % correct'], LS.map(function(l){ return 'R2 '+l; }), ['Final answered','Final % correct','Sure but wrong']);
   var withTopics = S.played.some(function(qi){ return topicOf(QUESTIONS[qi]).length || conceptOf(QUESTIONS[qi]); });
@@ -3874,9 +3959,7 @@ function downloadCsv(){
     if (withTopics) { var tp = topicOf(q); row.push(cell(tp[0]), cell(tp[1]), cell(tp[2]), cell(conceptOf(q))); }
     lines.push(row.join(','));
   });
-  var blob = new Blob([lines.join('\n')], { type:'text/csv' }), a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = 'quiz-results-' + String(QUIZ.title).toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,40) + '-' + new Date().toISOString().slice(0,10) + '.csv';
-  document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  return lines.join('\n');
 }
 
 /* ---------- start ---------- */
