@@ -214,7 +214,7 @@ const IMG_RE = /^data:image\/(png|jpeg|gif|webp|svg\+xml);base64,[A-Za-z0-9+\/=]
 const SESSION_KEY = 'livequiz-session-v2';
 const app = document.getElementById('app'), fileInput = document.getElementById('fileInput'), picInput = document.getElementById('picInput'), printView = document.getElementById('printView');
 const nOf = (n, word) => { n = +n || 0; return n + ' ' + word + (n === 1 ? '' : 's'); };   // 1 case, 2 cases
-const BUILD = 'v24 · 2026-12-23';                      // filled in by tools/build_pages.py
+const BUILD = 'v25 · 2026-12-23';                      // filled in by tools/build_pages.py
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const str = v => (typeof v === 'string' ? v : (v == null ? '' : String(v)));
 const today = () => new Date().toISOString().slice(0, 10);
