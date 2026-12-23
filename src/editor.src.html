@@ -254,7 +254,7 @@ function fromPack(p){
   return { meta: meta, images: images, items: items };
 }
 function toPack(){
-  const m = Q.meta, out = { format: 'acsom-live-quiz', version: 1, id: m.id || slug(m.title) || 'quiz', title: m.title || '', created: m.created || today() };
+  const m = Q.meta, out = { format: 'live-quiz', version: 1, id: m.id || slug(m.title) || 'quiz', title: m.title || '', created: m.created || today() };
   Object.keys(m).forEach(k => { if (!(k in out)) out[k] = m[k]; });
   if (typeof out.description === 'string') { if (out.description.trim()) out.description = out.description.trim(); else delete out.description; }
   if (Object.keys(Q.images).length) out.images = Q.images;
@@ -351,7 +351,7 @@ function startScreen(msg){
       '<section class="card wide"><h2>Recent sets</h2><div class="recent" id="recent"><p class="hint">Loading…</p></div>' +
         '<p class="hint">Sets opened in the player or the editor on this computer.</p></section>' +
     '</div></main></div>';
-  document.getElementById('newBtn').onclick = () => guardDiscard(() => { setQuiz(fromPack({ format: 'acsom-live-quiz', version: 1, id: '', title: '', created: today(), questions: [] }), null, '', null, false); editor(); });
+  document.getElementById('newBtn').onclick = () => guardDiscard(() => { setQuiz(fromPack({ format: 'live-quiz', version: 1, id: '', title: '', created: today(), questions: [] }), null, '', null, false); editor(); });
   document.getElementById('openBtn').onclick = openFile;
   document.getElementById('pasteBtn').onclick = pasteDialog;
   const drop = document.getElementById('drop');

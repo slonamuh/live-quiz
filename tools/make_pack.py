@@ -123,7 +123,7 @@ def validate(pack):
 
 def make_pack(pack_id, title, questions, images=None, created=None):
     """Assemble a pack. `images` maps an id to a file path (embedded) or an existing data URI."""
-    pack = {'format': 'acsom-live-quiz', 'version': 1, 'id': pack_id, 'title': title,
+    pack = {'format': 'live-quiz', 'version': 1, 'id': pack_id, 'title': title,
             'created': created or datetime.date.today().isoformat(), 'questions': questions}
     if images:
         pack['images'] = {k: (v if str(v).startswith('data:image/') else image_data_uri(v))

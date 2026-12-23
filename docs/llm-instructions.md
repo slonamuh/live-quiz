@@ -87,7 +87,7 @@ These help the teacher choose a set and, later, read the results. The app shows 
 
 ```json
 {
-  "format": "acsom-live-quiz",
+  "format": "live-quiz",
   "version": 1,
   "id": "example-01",
   "title": "Example Pack — Two Sample Questions",
@@ -134,7 +134,7 @@ These help the teacher choose a set and, later, read the results. The app shows 
 
 | Field | Rule |
 | --- | --- |
-| `format` | Always `"acsom-live-quiz"` |
+| `format` | Always `"live-quiz"` |
 | `version` | Always `1` (a number) |
 | `id` | Short lowercase name with hyphens, e.g. `"immunology-02"` |
 | `title` | Shown on the screens, e.g. `"Immunology 2 — Hypersensitivity"` |

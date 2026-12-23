@@ -51,6 +51,17 @@ header .t{font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;
 .dock button{flex:1;min-height:54px;border-radius:12px;border:0;font-weight:700;font-size:1.05rem;background:var(--accent);color:var(--accent-ink);cursor:pointer}
 .dock button.alt{background:var(--panel);color:var(--ink);border:2px solid var(--accent)}
 .dock button:disabled{opacity:.4;cursor:default}
+body.nav .wrap{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
+.dock .in{flex-wrap:wrap}
+.dock .warnmsg{flex:1 0 100%;padding:0;font-size:.92rem;color:var(--warn-ink)}
+.dock .navrow{margin-bottom:8px;gap:8px}
+.dock .navrow button{min-height:44px;font-size:.92rem;font-weight:600;padding:0 4px;white-space:nowrap;background:none;color:var(--ink);border:1px solid var(--line)}
+.dock .navrow button.on{background:var(--warn-soft);border-color:var(--warn)}
+.saved{margin:.8em 0 0;color:var(--good)}
+.cells{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:10px;margin:14px 0}
+.cell{position:relative;min-height:50px;border-radius:12px;border:2px solid var(--line);background:var(--panel);color:var(--ink);font-weight:700;font-size:1.05rem;cursor:pointer}
+.cell.an{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.cell i{position:absolute;top:-9px;right:-5px;font-style:normal;font-size:.85rem;line-height:1;padding:3px 5px;border-radius:99px;background:var(--warn-soft);color:var(--ink);border:1px solid var(--warn)}
 .dock .msg{flex:1;text-align:center;font-weight:600;padding:8px 0}
 .explain h3{margin:16px 0 6px;font-size:1rem}
 .why{list-style:none;margin:0;padding:0}
@@ -128,7 +139,7 @@ if (/^(127\.0\.0\.1|localhost)$/.test(params.get('ph') || '')) {          // ano
   if (params.get('ps')) peerOpts.secure = params.get('ps') === '1';
   if (params.get('pt')) peerOpts.path = params.get('pt');
 }
-var ID_PREFIX = 'acsom-livequiz-';
+var ID_PREFIX = 'livequiz-room-';
 
 var app = document.getElementById('app'), dock = document.getElementById('dock');
 var peer = null, conn = null, status = 'connecting', st = null, lastRx = 0;
@@ -176,7 +187,7 @@ function openConn(){
   var guard = setTimeout(function(){ if (c !== conn || c.open) return; if (status === 'waiting') setStatus(st ? 'reconnecting' : 'connecting'); retry(500); }, 9000);   // the screen is there, but the network is in the way
   c.on('open', function(){
     if (c !== conn) return; clearTimeout(guard); lastRx = Date.now();
-    c.send({ t:'hello', sid: sid, nonce: c._nonce });       // the screen must sign this random challenge
+    c.send({ t:'hello', sid: sid, nonce: c._nonce, nav: 1 });       // the screen must sign this random challenge
     if (status !== 'untrusted') setStatus('verifying');
     setTimeout(function(){ if (c === conn && c.open && !c._ok) untrusted(c); }, 10000);   // a screen that can't prove itself
   });
@@ -284,7 +295,7 @@ function revealOf(R){
 }
 function cleanState(m){
   try {
-    if (!m || m.t !== 'state' || ['lobby','vote','closed','reveal','end','done'].indexOf(m.phase) < 0) return null;
+    if (!m || m.t !== 'state' || ['lobby','vote','closed','reveal','end','done','overview'].indexOf(m.phase) < 0) return null;
     if (!isInt(m.qi, -1, 9999) || !isInt(m.total, 1, 10000)) return null;
     var o = { t:'state', phase: m.phase, title: optStr(m.title, 300), qi: m.qi, total: m.total, round: m.round === 2 ? 2 : 1, confidence: m.confidence === true, exam: m.exam === true, review: m.review === true };
     if (m.remaining != null) { if (!isInt(m.remaining, 0, 864000)) return null; o.remaining = m.remaining; }
@@ -292,12 +303,14 @@ function cleanState(m){
       if (!isInt(m.count, 1, 10000)) return null;
       o.pace = 'self'; o.count = m.count;
       if (m.pos != null) { if (!isInt(m.pos, 1, m.count)) return null; o.pos = m.pos; }
+      if (m.nav != null) { if (typeof m.nav !== 'string' || m.nav.length !== m.count || !/^[0-3]+$/.test(m.nav)) return null; o.nav = m.nav; }   // per case: 1 answered + 2 flagged
     }
     if (m.phase === 'vote' || m.phase === 'closed' || m.phase === 'reveal') {
       o.q = caseOf(m.q);
       o.mine = answerOf(m.mine); o.first = answerOf(m.first);
       if (m.phase === 'reveal') { o.reveal = revealOf(m.reveal); o.final = answerOf(m.final); }
     }
+    if (m.phase === 'overview' && !o.nav) return null;
     if (m.phase === 'done') {
       var d = m.done; if (!d || typeof d !== 'object' || !isInt(d.answered, 0, 10000) || !o.pace) return null;
       o.done = { answered: d.answered, timeUp: d.timeUp === true, finished: d.finished === true, score: d.score == null ? null : (isInt(d.score, 0, 10000) ? d.score : null) };
@@ -317,11 +330,11 @@ function cleanState(m){
 
 function onState(m){
   var key = m.qi + ':' + m.round;
-  if (key !== selKey) { selKey = key; sel = null; if (pending && (pending.qi !== m.qi || pending.round !== m.round)) pending = null; }
+  if (key !== selKey) { selKey = key; sel = m.nav && m.mine ? m.mine.c : null; if (pending && (pending.qi !== m.qi || pending.round !== m.round)) pending = null; }
   if (m.mine) pending = null;
   if (m.phase !== 'vote') pending = null;
   deadline = ((m.phase === 'vote' || (m.pace && m.phase !== 'end')) && typeof m.remaining === 'number') ? Date.now() + m.remaining*1000 : null;
-  asked = null;                                      // the answer to a request is the next state
+  asked = null; sure2 = leave = false;                       // the answer to a request is the next state
   var changedScreen = !st || st.phase !== m.phase || st.qi !== m.qi || st.round !== m.round || (st.rev ? st.rev.qi : -1) !== (m.rev ? m.rev.qi : -1);
   st = m; render(changedScreen);
 }
@@ -329,13 +342,14 @@ function sendAnswer(){
   if (!pending || !conn || !conn.open || !conn._ok) return;
   try { conn.send({ t:'answer', qi: pending.qi, round: pending.round, c: pending.c, sure: pending.sure }); } catch(e){}
 }
+var sure2 = false, leave = false;                     // Finish exam was tapped once; leaving a case with a choice not saved
 var asked = null;                                     // an "open this case" request on its way
 function ask(msg){
   if (!conn || !conn.open || !conn._ok) return;
   asked = msg.t; try { conn.send(msg); } catch(e){} render();
 }
 function submit(sure){
-  if (!st || st.phase !== 'vote' || st.mine || !sel) return;
+  if (!st || st.phase !== 'vote' || (st.mine && !st.nav) || pending || !sel) return;
   pending = { qi: st.qi, round: st.round, c: sel, sure: sure };
   sendAnswer(); render();
 }
@@ -353,10 +367,13 @@ function figHtml(im){
   var inner = ok ? '<img src="'+esc(e.data)+'" alt="'+esc(im.caption || 'Image')+'" data-zoom>' : '<div class="imgload">'+(e && e.data ? 'Picture could not be verified' : 'Loading image…')+'</div>';
   return '<figure class="qimg">' + inner + (im.caption ? '<figcaption>'+esc(im.caption)+'</figcaption>' : '') + '</figure>';
 }
-function setDock(html){ if (html) { dock.innerHTML = '<div class="in">'+html+'</div>'; dock.hidden = false; } else { dock.hidden = true; dock.innerHTML = ''; } }
+function setDock(html, nav){
+  document.body.classList.toggle('nav', !!nav);
+  if (html) { dock.innerHTML = (nav ? '<div class="in navrow">'+nav+'</div>' : '')+'<div class="in">'+html+'</div>'; dock.hidden = false; } else { dock.hidden = true; dock.innerHTML = ''; } }
 function header(){
   var t = st && st.title ? st.title : 'Live quiz';
-  if (st && st.rev) t = 'Review · Case ' + (st.rev.qi+1);
+  if (st && st.phase === 'overview') t = 'Exam · All cases';
+  else if (st && st.rev) t = 'Review · Case ' + (st.rev.qi+1);
   else if (st && st.q && st.pace) t = (st.exam ? 'Exam · ' : '') + 'Case ' + st.pos + ' of ' + st.count;
   else if (st && st.q) t = (st.review ? 'Review · ' : st.exam ? 'Exam · ' : '') + 'Case ' + (st.qi+1) + ' of ' + st.total;
   document.getElementById('ht').textContent = t;
@@ -398,6 +415,8 @@ function render(scrollTop){
     if (st.rev) renderRev(offline); else renderEnd(offline);
   } else if (st.phase === 'done') {
     renderDone(offline);
+  } else if (st.phase === 'overview') {
+    renderOverview(offline);
   } else {
     renderQuestion(offline);
   }
@@ -407,7 +426,7 @@ function render(scrollTop){
 function optsHtml(mode, x){                          // x: another case to show (one opened from the results)
   x = x || st;
   var q = x.q, ans = x.reveal ? x.reveal.answer : null;
-  var mine = x.mine ? x.mine.c : (pending ? pending.c : null);
+  var mine = pending ? pending.c : x.mine ? x.mine.c : null;
   var fin = x.final ? x.final.c : null;
   return '<div class="opts">' + q.options.map(function(o, i){
     var l = L[i], cls = 'opt', dis = mode !== 'pick';
@@ -422,6 +441,7 @@ function renderQuestion(offline){
   var q = st.q, html = offline;
   var r2 = st.round === 2;
   if (st.phase === 'vote') {
+    if (st.nav) { renderNavCase(offline); return; }
     var locked = !!(st.mine || pending);
     if (r2) html += '<div class="banner r2">Round 2 · Discuss with your neighbour, then answer again.' + (st.first ? ' Your first answer: <b>'+esc(st.first.c)+'</b>' : '') + '</div>';
     html += '<div class="stem">'+stemHtml(q.stem)+'</div>'+figHtml(q.image)+'<p class="lead">'+esc(q.lead)+'</p>' + optsHtml(locked ? 'locked' : 'pick');
@@ -440,6 +460,30 @@ function renderQuestion(offline){
     app.innerHTML = html + revealHtml(st);
     setDock('');
   }
+}
+/* Self-paced exam: skip, flag, go back, change an answer; the All cases screen; Finish exam. */
+function flagged(i){ return st.nav.charAt(i) >= '2'; }
+function unsaved(){ return !!(st.q && sel && !(st.mine && st.mine.c === sel)); }
+function answeredN(){ return st.nav.replace(/[02]/g, '').length; }
+function renderNavCase(offline){
+  var q = st.q, i = st.pos - 1, f = flagged(i), busy = !!(pending || asked), off = busy ? ' disabled' : '', no = sel && !busy ? '' : ' disabled';
+  app.innerHTML = offline + '<div class="stem">'+stemHtml(q.stem)+'</div>'+figHtml(q.image)+'<p class="lead">'+esc(q.lead)+'</p>'+
+    (st.mine ? '<p class="saved" id="saved">✓ Saved: <b>'+esc(st.mine.c)+'</b>'+(st.mine.sure === null ? '' : st.mine.sure ? ' (sure)' : ' (guessing)')+'. You can change it.</p>' : '') + optsHtml(pending ? 'locked' : 'pick');
+  setDock((leave && unsaved() ? '<div class="msg warnmsg" id="unsaved">'+esc(sel)+' is not saved yet. '+(st.confidence ? 'Tap “I’m guessing” or “I’m sure” to save it' : 'Tap the blue button to save it')+', or leave without saving.</div>' : '')+
+    (st.confidence ? '<button class="alt" data-sure="0"'+no+'>I’m guessing</button><button data-sure="1"'+no+'>I’m sure</button>' : '<button data-sure="1"'+no+'>'+(st.mine ? 'Save and go on' : 'Submit answer')+'</button>'),
+    '<button data-go="'+(i - 1)+'" id="prevBtn"'+(i ? off : ' disabled')+' aria-label="Previous case">‹ Back</button>'+
+    '<button data-flag id="flagBtn" aria-pressed="'+f+'"'+(f ? ' class="on"' : '')+off+'>⚑ '+(f ? 'Flagged' : 'Flag')+'</button>'+
+    '<button data-go="'+st.count+'" id="allBtn"'+off+'>All cases</button>'+
+    '<button data-go="'+(i + 1)+'" id="skipBtn"'+off+' aria-label="Next case">Next ›</button>');
+}
+function renderOverview(offline){
+  var n = st.count, a = answeredN(), fl = st.nav.replace(/[01]/g, '').length, left = n - a;
+  app.innerHTML = offline + '<p><b id="ovN">'+a+' of '+n+'</b> answered'+(fl ? ' · <b>'+fl+'</b> flagged' : '')+'. Tap a case to open it.</p>'+
+    '<div class="cells">'+st.nav.split('').map(function(d, i){ var an = d === '1' || d === '3', f = d >= '2';
+      return '<button class="cell'+(an ? ' an' : '')+'" data-go="'+i+'" aria-label="Case '+(i + 1)+', '+(an ? 'answered' : 'not answered')+(f ? ', flagged' : '')+'"'+(asked ? ' disabled' : '')+'>'+(i + 1)+(f ? '<i>⚑</i>' : '')+'</button>'; }).join('')+'</div>'+
+    '<p class="muted small">Filled: answered. ⚑: flagged.</p>'+
+    (sure2 ? '<div class="banner '+(left ? 'bad' : 'info')+'" id="finWarn">'+(left ? left+' case'+(left === 1 ? ' has' : 's have')+' no answer. ' : '')+'After you finish, you can’t change your answers.</div>' : '');
+  setDock((sure2 ? '<button class="alt" data-nofin>Not yet</button>' : '')+'<button data-fin id="finBtn"'+(asked ? ' disabled' : '')+'>'+(sure2 ? 'Yes, finish' : 'Finish exam')+'</button>');
 }
 function revealHtml(x){                               // right or wrong, the options, the explanation; the case folded below
   var q = x.q, R = x.reveal, fin = x.final, html = '';
@@ -491,10 +535,22 @@ app.addEventListener('click', function(e){
   }
   var rv = e.target.closest('[data-rev]');
   if (rv && st && st.phase === 'end') { ask({ t:'rev', qi: +rv.getAttribute('data-rev') }); return; }
-  var b = e.target.closest('.opt'); if (!b || b.disabled || !st || st.phase !== 'vote' || st.mine || pending) return;
-  sel = b.getAttribute('data-l'); render();
+  if (goClick(e)) return;
+  var b = e.target.closest('.opt'); if (!b || b.disabled || !st || st.phase !== 'vote' || (st.mine && !st.nav) || pending) return;
+  sel = b.getAttribute('data-l'); leave = false; render();
 });
+function goClick(e){                                  // moving around in a self-paced exam
+  var b = e.target.closest('[data-go],[data-flag],[data-fin],[data-nofin]'); if (!b || b.disabled || !st || !st.nav) return false;
+  if (b.hasAttribute('data-go') && unsaved() && !leave) { leave = true; render(); }
+  else if (b.hasAttribute('data-go')) ask({ t:'go', i: +b.getAttribute('data-go') });
+  else if (b.hasAttribute('data-flag')) ask({ t:'flag', qi: st.qi, on: !flagged(st.pos - 1) });
+  else if (b.hasAttribute('data-nofin')) { sure2 = false; render(); }
+  else if (sure2) ask({ t:'finish' });
+  else { sure2 = true; render(); }
+  return true;
+}
 dock.addEventListener('click', function(e){
+  if (goClick(e)) return;
   if (e.target.closest('button[data-rev]') && st && st.phase === 'end') { ask({ t:'rev', qi: -1 }); return; }
   var b = e.target.closest('button[data-sure]'); if (!b || b.disabled) return; submit(b.getAttribute('data-sure') === '1');
 });

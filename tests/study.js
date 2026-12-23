@@ -115,13 +115,27 @@ const waitHead = (p, s) => p.waitForFunction(t => document.getElementById('ht').
   await S.setInputFiles('#file', { name: 'notes.json', mimeType: 'application/json', buffer: Buffer.from('not json') });
   await S.waitForSelector('#homemsg .banner');
   assert((await S.textContent('#homemsg')).includes('is not a quiz file'), 'a file that is not a quiz is refused with a message');
-  await S.setInputFiles('#file', { name: 'broken.quiz.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'acsom-live-quiz', version: 1, questions: [{ stem: 'x', lead: 'y?', options: ['a', 'b'], answer: 'Z' }] })) });
+  await S.setInputFiles('#file', { name: 'broken.quiz.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'live-quiz', version: 1, questions: [{ stem: 'x', lead: 'y?', options: ['a', 'b'], answer: 'Z' }] })) });
   await S.waitForFunction(() => document.getElementById('homemsg').textContent.includes('problems'));
   assert((await S.textContent('#homemsg')).includes('Case 1'), 'a broken quiz file is refused, naming the problem');
   await S.click('#mine [data-forget]');
   await S.waitForSelector('#mine >> text=None yet');
   assert(true, 'a set can be removed from the device');
   await S.screenshot({ path: `${OUT}/52-study-home.png` });
+
+  log('Many sets on the device');
+  const btnTop = () => S.$eval('#fileBtn', b => b.getBoundingClientRect().top), top0 = await btnTop();
+  for (let i = 1; i <= 12; i++) {
+    const p = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/pictures.quiz.json'), 'utf8')); p.title = 'Set number ' + i; p.questions[0].stem += ' ' + i;
+    await S.setInputFiles('#file', { name: `s${i}.quiz.json`, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(p)) });
+    await S.waitForSelector('#goBtn'); await S.click('#homeBtn'); await S.waitForFunction(n => document.querySelectorAll('#mine .setrow').length === n, i);
+  }
+  assert((await btnTop()) === top0 && top0 < 300, '“Open a quiz file…” stays at the top of the page, however many sets there are');
+  await S.screenshot({ path: `${OUT}/54-study-many.png` });
+  await S.evaluate(() => { window.scrollTo(0, document.body.scrollHeight); });
+  await S.setInputFiles('#file', { name: 'x.quiz.json', mimeType: 'application/json', buffer: Buffer.from('no') });
+  await S.waitForSelector('#homemsg .banner');
+  assert(await S.$eval('#homemsg', m => { const r = m.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), 'an error message is brought into view');
 
   log('Course sets uploaded on GitHub');
   await ctx.route('https://api.github.com/repos/test-owner/live-quiz/contents/sets', r => r.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' },
@@ -132,6 +146,16 @@ const waitHead = (p, s) => p.waitForFunction(t => document.getElementById('ht').
   await G.waitForSelector('#course .setrow >> nth=1');
   const titles = await G.$$eval('#course .setrow .st', ts => ts.map(t => t.textContent));
   assert(titles.length === 2 && titles.includes('Demo course set') && titles.includes('New upload set'), 'a file uploaded to sets/ on GitHub is listed even before the index is rebuilt (other files ignored)');
+
+  // The same page at other addresses: a domain of our own, and a repository named owner.github.io.
+  for (const [site, repo, what] of [['https://quiz.example.org', 'slonamuh/live-quiz', 'on a domain of its own the page asks for this repository’s sets'], ['https://some-owner.github.io', 'some-owner/some-owner.github.io', 'at the root of a github.io address it asks for the right repository']]) {
+    const c2 = await browser.newContext(), asked = [];
+    await c2.route(site + '/**', async r => { const u = new URL(r.request().url()); const f = path.join(ROOT, u.pathname.endsWith('/') ? u.pathname + 'index.html' : u.pathname); r.fulfill(fs.existsSync(f) ? { path: f } : { status: 404 }); });
+    await c2.route('https://api.github.com/**', r => { asked.push(new URL(r.request().url()).pathname); r.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify([{ name: 'fresh-upload.quiz.json', type: 'file' }]) }); });
+    const D = await c2.newPage(); await D.goto(site + '/study/'); await D.waitForSelector('#course .setrow');
+    assert(asked[0] === `/repos/${repo}/contents/sets` && (await D.textContent('#course')).includes('Fresh upload'), what);
+    await c2.close();
+  }
 
   log('Empty and offline lists');
   await ctx.unroute('**/sets/index.json');

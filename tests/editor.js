@@ -152,7 +152,7 @@ const WHY = {
   let saved = await saveDownload(E, 'first.quiz.json');
   assert(saved.suggested === 'editor-test-quiz.quiz.json', 'the file is named after the quiz (' + saved.suggested + ')');
   const q2 = saved.json.questions[1];
-  assert(saved.json.format === 'acsom-live-quiz' && saved.json.version === 1 && saved.json.questions.length === 2, 'the file is a version-1 quiz pack with both cases');
+  assert(saved.json.format === 'live-quiz' && saved.json.version === 1 && saved.json.questions.length === 2, 'the file is a version-1 quiz pack with both cases');
   assert(saved.json.description === 'Anemias: causes, laboratory patterns and neurologic signs.' && saved.json.questions.every(q => JSON.stringify(q.topic) === '["Hematology and Oncology","Anemias","Vitamin B12 deficiency"]' && q.concept.startsWith('B12 deficiency')),
     'the description, topic path and concept are saved (a duplicated case keeps them)');
   assert(q2.options.length === 4 && q2.answer === 'A' && q2.options[0] === 'Cobalamin' && JSON.stringify(Object.keys(q2.why)) === '["B","C","D"]' && q2.why.B === WHY[1], 'answer letter and “why not” keys follow the edited options');

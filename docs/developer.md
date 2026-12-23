@@ -14,7 +14,7 @@
                 └──────────────▶  PeerJS server (0.peerjs.com)  ◀──────────┘
 ```
 
-- The **player** registers on the PeerJS server under the id `acsom-livequiz-<code>` (5-character session code) and accepts a data connection from each phone. It is the single source of truth: it holds the pack, the session state and all answers.
+- The **player** registers on the PeerJS server under the id `livequiz-room-<code>` (5-character session code) and accepts a data connection from each phone. It is the single source of truth: it holds the pack, the session state and all answers.
 - The **phone page** reads the code from `?s=CODE`, connects to that id, and shows only what a verified player sends (see *Verifying the teacher's screen*). It never contains questions or answers, so it can be public.
 - **Teacher-only fields.** A pack's `description` and each case's `topic` and `concept` are shown only in the **Contents** list (`casesDialog`, opened from the library or the lobby; it takes the keyboard while open so Enter cannot start the quiz behind it), in the results list at the end (`buildEnd`, also in the projector window) with matching CSV columns, and in the editor. `stateFor` builds the phone messages from an explicit list of fields, so they never reach phones; no screen of a running session renders them (the classroom and two-screen tests check the screens and phones for them).
 - The **player** contains no quiz content either; packs are loaded from the teacher's computer. Both pages are therefore safe on public GitHub Pages.
@@ -36,7 +36,7 @@
 ### Self-study page
 
 `study/index.html` (from `src/study.src.html`) runs on its own: no PeerJS, no teacher. It shares the pack checker (`src/shared/pack.js`, also in the player) and the lab values sheet (`src/shared/labs.js` and `labs.css`, also on the phone page); the build inlines them (`/*__PACK__*/`, `/*__LABS__*/`, `/*__LABSCSS__*/`).
-- **Course sets** are the `.quiz.json` files in `sets/`. The build writes `sets/index.json` (`{"sets": [{file, title, description, n}]}`) and checks every set with `tools/make_pack.py`, failing on errors. On GitHub Pages the page also asks GitHub's API for the folder listing (`repos/<owner>/<repo>/contents/sets`, owner and repo taken from the address, or `?gh=owner/repo`), cached for 20 minutes per device because unauthenticated requests are limited to 60 an hour per address; files missing from the index are listed under their file name. Without either list, sets already opened on the device are shown.
+- **Course sets** are the `.quiz.json` files in `sets/`. The build writes `sets/index.json` (`{"sets": [{file, title, description, n}]}`) and checks every set with `tools/make_pack.py`, failing on errors. On GitHub Pages the page also asks GitHub's API for the folder listing (`repos/<owner>/<repo>/contents/sets`, owner and repo taken from the `github.io` address, or `REPO` in `src/study.src.html` on any other https address such as a domain of our own, or `?gh=owner/repo`), cached for 20 minutes per device because unauthenticated requests are limited to 60 an hour per address; files missing from the index are listed under their file name. Without either list, sets already opened on the device are shown.
 - **My sets:** a file the student opens. Both kinds are validated with `checkPack` and kept in IndexedDB `livequiz-study` (store `sets`, key `course:<file>` or `file:<hash>`), so they work offline afterwards.
 - **Progress** is in `localStorage['livequiz-study-progress-v1']` per set: mode, current case, answers, done and score, plus the set's content hash; a changed set starts again.
 - Navigation: entering a set pushes one history entry so the phone's Back returns to the list; the lab sheet's own Back is recognised through `labPopHandled`.
@@ -48,7 +48,7 @@
 
 ### Self-paced
 
-Self-paced is always an exam: `selfPaced()` is true only when `settings.mode` is `exam` and `settings.pace` is `self` (Practice always runs together; the lobby shows Pace only for an exam). Self-paced runs in its own phase, `run`: `startRun()` sets `S.played` to the cases from *Start at case* on, `S.deadline` to one total time (`settings.tp` seconds per case × cases, or none) and gives every phone a seat in `S.seats[sid]`: `{order, i}`, the case order (`S.played`, or shuffled per student with `crypto.getRandomValues` when `settings.order` is `shuffle`) and the position. A phone that connects during the run gets a seat at once. `runStateFor()` sends each phone only the case at its position (`phase` `vote`), with `pace:'self'`, `pos` and `count`; after the last case, or when the time is up, `phase:'done'` with `{answered, timeUp, finished}`. Answers are kept in `S.answers[qi][1]` as in the class mode, so tallies, results and the CSV need no changes. An answer moves the seat on at once. When the time is up (`runTimeUp`, also on resume) answers are refused; `addRunTime` (+5 min) reopens it. The screen draws `runSummary()`: finished students, completion, anonymous progress bars, and, only on the laptop while the projector window is open, % correct per case with the answer key; the projector window gets the summary in `view.run`, never the answers. **End** goes straight to the results (no class review). `tests/selfpaced.js` covers the lobby choices, the same order and shuffling, the projector window, time up after a reload, +5 min, and the review after the end.
+Self-paced is always an exam: `selfPaced()` is true only when `settings.mode` is `exam` and `settings.pace` is `self` (Practice always runs together; the lobby shows Pace only for an exam). Self-paced runs in its own phase, `run`: `startRun()` sets `S.played` to the cases from *Start at case* on, `S.deadline` to one total time (`settings.tp` seconds per case × cases, or none) and gives every phone a seat in `S.seats[sid]`: `{order, i}`, the case order (`S.played`, or shuffled per student with `crypto.getRandomValues` when `settings.order` is `shuffle`) and the position. A phone that connects during the run gets a seat at once. `runStateFor()` sends each phone only the case at its position (`phase` `vote`), with `pace:'self'`, `pos` and `count`; after the last case, or when the time is up, `phase:'done'` with `{answered, timeUp, finished}`. Answers are kept in `S.answers[qi][1]` as in the class mode, so tallies, results and the CSV need no changes. An answer moves the seat on at once. A phone whose `hello` carries `nav: 1` (v24 and later) can also move freely: `seat.i` may be any position, or the number of cases for the *All cases* screen (`phase` `overview`); its answers may be changed, `seat.flags` holds its flagged cases, and the state carries `nav`, one digit per case in its own order (1 answered + 2 flagged). It is `done` only after `finish` sets `seat.fin` (`seatDone`). A phone page without `nav` moves forward only and is done after its last case. `tests/examnav.js` covers all this. When the time is up (`runTimeUp`, also on resume) answers are refused; `addRunTime` (+5 min) reopens it. The screen draws `runSummary()`: finished students, completion, anonymous progress bars, and, only on the laptop while the projector window is open, % correct per case with the answer key; the projector window gets the summary in `view.run`, never the answers. **End** goes straight to the results (no class review). `tests/selfpaced.js` covers the lobby choices, the same order and shuffling, the projector window, time up after a reload, +5 min, and the review after the end.
 
 After the end, in either pace, a phone may ask for one case from its results with `{t:'rev', qi}` (`qi: -1` = back); the state then carries `rev: {qi, q, reveal, final}`.
 
@@ -78,7 +78,7 @@ A phone that has not been connected for 15 seconds (`HELP_MS`, counted from `los
 
 ### Verifying the teacher's screen
 
-Anyone can register `acsom-livequiz-<code>` on the public PeerJS server while the real player is offline (laptop asleep, tab reloading). Phones therefore never trust the id; they trust a key.
+Anyone can register `livequiz-room-<code>` on the public PeerJS server while the real player is offline (laptop asleep, tab reloading). Phones therefore never trust the id; they trust a key.
 
 - When a session starts, the player creates an **ECDSA P-256 key pair** with WebCrypto. The private key is non-extractable and kept in IndexedDB (`livequiz` → `keys`) so *Continue session* keeps the same key. **New session** makes a new one.
 - **Fingerprint** = the first 16 bytes of SHA-256(raw public key), base64url (22 characters). The QR code and the shared link carry it in the fragment: `…?s=CODE#k=<fingerprint>`. The fragment never reaches a web server.
@@ -93,16 +93,17 @@ Anyone can register `acsom-livequiz-<code>` on the public PeerJS server while th
 
 | From → to | Message | Purpose |
 | --- | --- | --- |
-| phone → player | `{t:'hello', sid, nonce}` | Identify the phone (random id kept in the phone's localStorage per session code) and challenge the player. The player accepts one `hello` per connection. |
+| phone → player | `{t:'hello', sid, nonce, nav}` | Identify the phone (random id kept in the phone's localStorage per session code) and challenge the player. The player accepts one `hello` per connection. |
 | player → phone | `{t:'auth', pub, sig}` | The session's public key (raw, base64url) and its signature over `livequiz-auth|CODE|nonce` |
 | phone → player | `{t:'answer', qi, round, c, sure}` | Submit an answer once per question and round |
+| phone → player | `{t:'go', i}` · `{t:'flag', qi, on}` · `{t:'finish'}` | Self-paced exam: open the case at position `i` (the number of cases = *All cases*), flag the current case, finish. Ignored after finishing or when the time is up |
 | phone → player | `{t:'rev', qi}` | After the end: open case `qi` from the results (`-1` = back to the results) |
 | phone → player | `{t:'hb'}` every 5 s | Heartbeat; the player counts a phone as connected if heard from in the last 16 s |
 | player → phone | `{t:'pong'}` | Heartbeat reply; a phone that hears nothing for 17 s reconnects |
 | player → phone | `{t:'s', seq, body, sig}` | A signed screen update. `body` is the JSON text of `{t:'state', phase, qi, total, round, q, mine, first, remaining, reveal, final, result, …}`: the full screen for that phone, sent on every change and personalised (`mine`, `final`, `result`). `reveal` (answer and explanation) is only included in the reveal phase. Pictures are referenced as `{id, caption, hash}`. |
 | player → phone | `{t:'img', id, i, n, d}` | A picture in pieces of 15,000 characters (data channels limit message size); the phone reassembles them, checks the hash, and late joiners get them too. Sent only after `auth`. |
 
-Phases: `lobby → vote (round 1) → closed → [vote (round 2) → closed] → reveal → … → end`; self-paced: `lobby → run → end` on the screen, and per phone `vote → … → done`.
+Phases: `lobby → vote (round 1) → closed → [vote (round 2) → closed] → reveal → … → end`; self-paced: `lobby → run → end` on the screen, and per phone `vote ⇄ overview → done`.
 
 ### Where state lives
 

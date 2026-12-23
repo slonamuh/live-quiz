@@ -6,7 +6,7 @@ A quiz pack is one UTF-8 JSON file, by convention named `<topic>-<NN>.quiz.json`
 
 ```json
 {
-  "format": "acsom-live-quiz",
+  "format": "live-quiz",
   "version": 1,
   "id": "example-01",
   "title": "Example pack",
@@ -44,7 +44,7 @@ A quiz pack is one UTF-8 JSON file, by convention named `<topic>-<NN>.quiz.json`
 
 | Field | Required | Meaning |
 | --- | --- | --- |
-| `format`, `version` | recommended | `"acsom-live-quiz"`, `1` |
+| `format`, `version` | recommended | `"live-quiz"`, `1` Files saved by v23 or earlier say `"acsom-live-quiz"`; they still open, and the editor writes the new name when it saves them. |
 | `id` | recommended | Short name; together with the content it identifies the pack in "Recent sets" |
 | `title` | recommended | Shown on the screens and in the CSV (defaults to the file name) |
 | `description` | optional | One or two sentences on what the set covers; shown with the set in "Recent sets" and in its Contents list |

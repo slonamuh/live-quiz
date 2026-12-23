@@ -79,7 +79,7 @@ const XSS = '<img src=x onerror="document.title=\'PWNED\';window.__pwned=1">';
   await A1.evaluate(({ code, RELAY }) => new Promise(res => {
     const peer = new peerjs.Peer(RELAY);
     peer.on('open', () => {
-      const c = peer.connect('acsom-livequiz-' + code.toLowerCase(), { reliable: true, serialization: 'json' });
+      const c = peer.connect('livequiz-room-' + code.toLowerCase(), { reliable: true, serialization: 'json' });
       c.on('open', () => { for (let i = 0; i < 50; i++) { c.send({ t: 'hello', sid: 'fakestudent' + String(i).padStart(3, '0'), nonce: 'n'.repeat(22) }); c.send({ t: 'answer', qi: 0, round: 1, c: 'E', sure: true }); } setTimeout(res, 1500); });
     });
   }), { code: L1.code, RELAY });
@@ -93,7 +93,7 @@ const XSS = '<img src=x onerror="document.title=\'PWNED\';window.__pwned=1">';
   const B = await attackerTab(browser);
   await B.evaluate(({ code, RELAY, XSS }) => new Promise(res => {
     let n = 0;
-    const peer = new peerjs.Peer('acsom-livequiz-' + code.toLowerCase(), RELAY);
+    const peer = new peerjs.Peer('livequiz-room-' + code.toLowerCase(), RELAY);
     peer.on('open', () => res());
     peer.on('connection', c => c.on('data', async m => {
       if (!m || m.t !== 'hello') return;
@@ -163,7 +163,7 @@ const XSS = '<img src=x onerror="document.title=\'PWNED\';window.__pwned=1">';
   const E = await attackerTab(browser);
   const fp = await E.evaluate(({ RELAY, XSS }) => new Promise(async res => {
     const K = window.__K = await __evil.keys();
-    const peer = new peerjs.Peer('acsom-livequiz-zzzzz', RELAY);
+    const peer = new peerjs.Peer('livequiz-room-zzzzz', RELAY);
     peer.on('open', () => res(K.fp));
     peer.on('connection', c => c.on('data', async m => {
       if (!m || m.t !== 'hello') return;
