@@ -35,6 +35,7 @@ Students can work through a set alone, on a phone or a laptop, with no teacher a
 - **My sets:** a quiz file you send students (e.g. in a shared Drive folder); they open it once with **Open a quiz file…** and it stays on their device.
 - **Practice** (the answer and explanation after each case) or **Exam** (no answers until the end, then the score and **Review answers**). One case after another; the Labs button and picture zoom work as on the class phones.
 - Progress is kept on the device: closing the page and coming back offers **Continue**. At the end: the score and every case with ✓ / ✗, its topic and concept; tapping one shows its answer and explanation. Nothing is sent anywhere.
+- **Practise my mistakes:** after a set is finished, students can go through only the cases they missed, with the explanation after each. A case leaves the list once it is answered correctly; the last score stays as it was.
 
 ### Practice and Exam modes
 
