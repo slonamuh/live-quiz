@@ -8,7 +8,8 @@ const fs = require('fs'), path = require('path'), http = require('http');
 const ROOT = path.join(__dirname, '..');
 const FIX = path.join(__dirname, 'fixtures');
 const OUT = path.join(__dirname, 'output'); fs.mkdirSync(OUT, { recursive: true });
-const BASE = 'http://127.0.0.1:8080';
+const WEB = process.env.LQ_WEB_PORT || '8080';      // tests/run.js gives each suite its own
+const BASE = `http://127.0.0.1:${WEB}`;
 const log = (...a) => console.log(...a);
 let errors = 0;
 function assert(c, m) { if (!c) throw new Error('ASSERT: ' + m); log('  ✓', m); }
@@ -21,7 +22,7 @@ const head = p => p.textContent('#ht');
 const waitHead = (p, s) => p.waitForFunction(t => document.getElementById('ht').textContent.startsWith(t), s, { timeout: 8000 });
 
 (async () => {
-  children.push(spawn('python3', ['-m', 'http.server', '8080', '--bind', '127.0.0.1', '--directory', ROOT], { cwd: ROOT, stdio: 'ignore' }));
+  children.push(spawn('python3', ['-m', 'http.server', WEB, '--bind', '127.0.0.1', '--directory', ROOT], { cwd: ROOT, stdio: 'ignore' }));
   await waitUp(BASE + '/study/');
   const browser = await chromium.launch();
   const open = async view => {

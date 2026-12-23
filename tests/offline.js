@@ -8,7 +8,8 @@ const fs = require('fs'), path = require('path'), http = require('http');
 const ROOT = path.join(__dirname, '..');
 const FIX = path.join(__dirname, 'fixtures');
 const OUT = path.join(__dirname, 'output'); fs.mkdirSync(OUT, { recursive: true });
-const BASE = 'http://127.0.0.1:8080';
+const WEB = process.env.LQ_WEB_PORT || '8080';      // tests/run.js gives each suite its own
+const BASE = `http://127.0.0.1:${WEB}`;
 const log = (...a) => console.log(...a);
 let errors = 0;
 function assert(c, m) { if (!c) throw new Error('ASSERT: ' + m); log('  ✓', m); }
@@ -22,7 +23,7 @@ const waitHead = (p, s) => p.waitForFunction(t => document.getElementById('ht').
 
 const SITE = path.join(OUT, 'site');                    // a copy of the site, so that this test can publish a "new version"
 let server = null;
-function serve() { server = spawn('python3', ['-m', 'http.server', '8080', '--bind', '127.0.0.1', '--directory', SITE], { stdio: 'ignore' }); children.push(server); return waitUp(BASE + '/study/'); }
+function serve() { server = spawn('python3', ['-m', 'http.server', WEB, '--bind', '127.0.0.1', '--directory', SITE], { stdio: 'ignore' }); children.push(server); return waitUp(BASE + '/study/'); }
 async function unplug() { server.kill(); for (let i = 0; i < 50 && await up(BASE + '/study/'); i++) await new Promise(r => setTimeout(r, 100)); }
 
 (async () => {

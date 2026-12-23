@@ -187,7 +187,8 @@ Claude can also lay the cases out in a doc with three tabs (Questions, Answer ke
 | `src/` | Page sources |
 | `tools/build_pages.py` | Builds the pages (inlines PeerJS and the QR library) |
 | `tools/make_pack.py` | Checks quiz packs and embeds pictures |
-| `tests/` | End-to-end test (presenter + simulated phones), security test (replays known attacks), editor test, two-screen test, and placeholder fixtures |
+| `tests/` | Regression tests (a player with simulated phones, known attacks, editor, two screens, self-study, built pages) and placeholder fixtures |
+| `.github/` | Runs the regression tests on every pull request |
 | `docs/llm-instructions.md` | Instructions to give any AI assistant so it writes cases and returns a quiz pack |
 | `docs/pack-format.md` | Quiz pack format |
 | `docs/developer.md` | How it works, building, testing, changing things |
