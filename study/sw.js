@@ -2,7 +2,7 @@
    fresh from the site. The page is taken from the network first, so an update shows at once; the saved copy is used
    only when there is no connection (or no answer in 4 seconds). Opened sets are kept by the page itself (IndexedDB). */
 'use strict';
-var CACHE = 'livequiz-study v23 · 2026-12-23';
+var CACHE = 'livequiz-study v24 · 2026-12-23';
 var FILES = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 var SCOPE = new URL('./', self.location.href);
 

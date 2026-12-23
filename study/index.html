@@ -183,7 +183,7 @@ fieldset.mode input{margin-top:4px;width:18px;height:18px;flex:none}
 var LET = 'ABCDEFGH'.split('');
 function letters(n){ return LET.slice(0, n); }
 function nOf(n, word){ n = +n || 0; return n + ' ' + word + (n === 1 ? '' : 's'); }   // 1 case, 2 cases
-var BUILD = 'v23 · 2026-12-23';                      // filled in by tools/build_pages.py
+var BUILD = 'v24 · 2026-12-23';                      // filled in by tools/build_pages.py
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function str(x){ return typeof x === 'string' ? x.trim() : ''; }
 var app = document.getElementById('app'), dock = document.getElementById('dock');
