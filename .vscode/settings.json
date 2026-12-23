@@ -6,6 +6,8 @@
     "presenter.html": true,
     "join/index.html": true,
     "study/index.html": true,
+    "study/sw.js": true,
+    "study/manifest.webmanifest": true,
     "sets/index.json": true
   },
   // Search the sources, not the built pages (they repeat src/ plus the inlined libraries).
@@ -14,6 +16,7 @@
     "editor.html": true,
     "join/index.html": true,
     "study/index.html": true,
+    "study/sw.js": true,
     "tests/output": true,
     "node_modules": true
   },

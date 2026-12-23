@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>Live Quiz — Self-study</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Self-study">
+<meta name="theme-color" content="#f4f3ef" media="(prefers-color-scheme: light)">
 <style>
 /*__THEME__*/
 /*__THEMEDARK__*/
@@ -92,6 +97,7 @@ fieldset.mode{border:1px solid var(--line);border-radius:14px;padding:10px 14px 
 fieldset.mode legend{font-weight:700;padding:0 6px}
 fieldset.mode label{display:flex;gap:10px;align-items:flex-start;padding:8px 0;cursor:pointer}
 fieldset.mode input{margin-top:4px;width:18px;height:18px;flex:none}
+.btn.wide{display:block;width:100%;min-height:50px;margin-top:10px}
 .link{border:0;background:none;color:var(--accent);font-weight:600;padding:0;cursor:pointer;text-decoration:underline}
 .res{display:flex;flex-direction:column;gap:8px}
 .resrow{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer}
@@ -164,6 +170,18 @@ function hash(s){ var h1 = 0xdeadbeef, h2 = 0x41c6ce57; for (var i=0, ch; i<s.le
   return (4294967296 * (2097151 & h2) + (h1>>>0)).toString(36); }
 function verOf(p){ return hash(JSON.stringify(p.questions) + JSON.stringify(Object.keys(p.images || {}))); }
 function pretty(f){ var s = String(f).replace(/\.quiz\.json$/i, '').replace(/\.json$/i, '').replace(/[-_]+/g, ' ').trim(); return s ? s.charAt(0).toUpperCase() + s.slice(1) : 'Untitled set'; }
+/* Practise my mistakes: p.miss lists the cases (by index) missed in the last full run and not answered correctly since;
+   p.re is a round through them, on its own ({list, i, answers}), so the last score stays. */
+function missOf(rec, p){
+  if (!p) return [];
+  if (Array.isArray(p.miss)) return p.miss;
+  return p.done ? rec.pack.questions.map(function(q, i){ return i; }).filter(function(i){ return p.answers[i] !== rec.pack.questions[i].answer; }) : [];   // finished before this list existed
+}
+function missHtml(rec, p){
+  var m = missOf(rec, p).length;
+  if (m || (p && p.re)) return '<div class="card" id="missCard"><b>' + nOf(m, 'case') + '</b> to practise again.<button class="btn primary wide" data-do="retry" id="retryBtn">' + (p.re ? 'Continue my mistakes' : 'Practise my mistakes') + '</button></div>';
+  return p && p.done && p.score < rec.n ? '<p class="muted" id="missNone">✓ You have since answered every missed case correctly.</p>' : '';
+}
 function modeName(m){ return m === 'exam' ? 'Exam' : 'Practice'; }
 
 /* ---------- sets ---------- */
@@ -228,6 +246,24 @@ function openFile(f){
   }).then(function(rec){ showSet(rec); }, function(e){ homeMsg(e.message); });
 }
 
+/* ---------- without internet, and as an app (study-sw.js) ---------- */
+var installAsk = null, offlineReady = false;
+var asApp = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+var isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  navigator.serviceWorker.register('sw.js').then(function(){ return navigator.serviceWorker.ready; }).then(function(){ offlineReady = true; offlineNote(); }).catch(function(){});
+}
+window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); installAsk = e; offlineNote(); });
+window.addEventListener('appinstalled', function(){ installAsk = null; offlineNote(); });
+if (asApp && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function(){});   // ask the browser not to clear the sets
+function offlineNote(){
+  var el = document.getElementById('offline'); if (!el) return;
+  if (!offlineReady) { el.innerHTML = ''; return; }
+  el.innerHTML = '<h2>Without internet</h2><p class="muted small">This page and the sets you have opened on this device also work without internet.</p>' +
+    (asApp ? '' : installAsk ? '<button class="btn wide" id="installBtn">Install on this device</button>'
+      : isIOS ? '<p class="muted small">To add it to your phone like an app, tap Share, then “Add to Home Screen”. The new app starts empty: open your sets in it once.</p>' : '');
+}
+
 /* ---------- screens ---------- */
 var cur = null, sel = null, armed = '';
 function setHead(t, labs){
@@ -267,8 +303,9 @@ function answerHtml(q, mine){                     // the answer, the options mar
 }
 function statusOf(rec){
   var p = progOf(rec); if (!p) return '';
-  return p.done ? 'Last score ' + p.score + ' / ' + rec.n + ' (' + Math.round(p.score * 100 / rec.n) + '%) · ' + modeName(p.mode)
-    : 'In progress: case ' + (p.i + 1) + ' of ' + rec.n + ' · ' + modeName(p.mode);
+  var m = missOf(rec, p).length, again = m ? ' · ' + m + ' to practise again' : '';
+  return (p.done ? 'Last score ' + p.score + ' / ' + rec.n + ' (' + Math.round(p.score * 100 / rec.n) + '%) · ' + modeName(p.mode)
+    : 'In progress: case ' + (p.i + 1) + ' of ' + rec.n + ' · ' + modeName(p.mode)) + again;
 }
 function rowHtml(attr, title, desc, meta){
   return '<button class="setrow" ' + attr + '><span class="tx"><span class="st">' + esc(title) + '</span>' + (desc ? '<span class="sd">' + esc(desc) + '</span>' : '') +
@@ -283,8 +320,10 @@ function home(msg){
     '<p class="muted small">For quiz files (.quiz.json) your teacher sends you. They are kept on this device.</p><div id="homemsg"></div>' +
     '<h2>Course sets</h2><div class="sets" id="course"><p class="muted">Loading…</p></div>' +
     '<h2>My sets</h2><div class="sets" id="mine"></div>' +
+    '<div id="offline"></div>' +
     '<p class="muted small" id="build" style="margin-top:32px">Live Quiz ' + BUILD + '</p>';
   if (msg) homeMsg(msg);
+  offlineNote();
   window.scrollTo(0, 0);
   Promise.all([courseSets(), idb.all()]).then(function(v){
     var list = v[0], recs = v[1] || [], byKey = {};
@@ -316,7 +355,7 @@ function showSet(rec){
   app.innerHTML = '<h1>' + esc(rec.title) + '</h1>' + (rec.description ? '<p>' + esc(rec.description) + '</p>' : '') +
     '<p class="muted">' + nOf(rec.n, 'case') + ' · ' + (rec.source === 'course' ? 'course set' : 'from a file') + '</p>' +
     (p && !p.done ? '<div class="card" id="inprog"><b>In progress:</b> case ' + (p.i + 1) + ' of ' + rec.n + ' · ' + modeName(p.mode) + '</div>' : '') +
-    (p && p.done ? '<div class="card" id="last">Last score <b>' + p.score + ' / ' + rec.n + '</b> (' + Math.round(p.score * 100 / rec.n) + '%) · ' + modeName(p.mode) + ' · <button class="link" data-do="results">See results</button></div>' : '') +
+    (p && p.done ? '<div class="card" id="last">Last score <b>' + p.score + ' / ' + rec.n + '</b> (' + Math.round(p.score * 100 / rec.n) + '%) · ' + modeName(p.mode) + ' · <button class="link" data-do="results">See results</button></div>' : '') + missHtml(rec, p) +
     '<fieldset class="mode"><legend>Mode</legend>' +
       '<label><input type="radio" name="mode" value="practice"' + (mode === 'practice' ? ' checked' : '') + '><span><b>Practice</b><br><span class="muted small">The answer and explanation after each case</span></span></label>' +
       '<label><input type="radio" name="mode" value="exam" id="modeExam"' + (mode === 'exam' ? ' checked' : '') + '><span><b>Exam</b><br><span class="muted small">No answers until the end; then your score and a review of every case</span></span></label></fieldset>';
@@ -327,23 +366,23 @@ function showSet(rec){
 function chosenMode(){ var r = document.querySelector('input[name="mode"]:checked'); return r && r.value === 'exam' ? 'exam' : 'practice'; }
 function startRun(){
   var mode = chosenMode(); store.set(MODE, mode);
-  var p = { ver: cur.rec.ver, mode: mode, i: 0, answers: {}, done: false, startedAt: Date.now() };
+  var p = { ver: cur.rec.ver, mode: mode, i: 0, answers: {}, done: false, startedAt: Date.now(), miss: missOf(cur.rec, progOf(cur.rec)) };
   progSave(cur.rec, p); cur.rec.usedAt = Date.now(); idb.put(cur.rec).catch(function(){});
   showCase();
 }
 function showCase(){
-  var rec = cur.rec, p = progOf(rec); if (!p) return showSet(rec);
-  var qs = rec.pack.questions, q = qs[p.i], mine = p.answers[p.i];
-  cur.view = 'case'; cur.qi = p.i; sel = null;
-  setHead(modeName(p.mode) + ' · Case ' + (p.i + 1) + ' of ' + qs.length, true);
+  var rec = cur.rec, p = progOf(rec), r = p && (cur.re ? p.re : p); if (!r) return showSet(rec);
+  var qs = rec.pack.questions, n = r.list ? r.list.length : qs.length, qi = r.list ? r.list[r.i] : r.i, q = qs[qi], mine = r.answers[qi], exam = !cur.re && p.mode === 'exam', last = r.i >= n - 1;
+  cur.view = 'case'; cur.qi = qi; sel = null;
+  setHead((cur.re ? 'My mistakes · ' : modeName(p.mode) + ' · Case ') + (r.i + 1) + ' of ' + n, true);
   var h = '';
-  if (p.mode === 'practice' && mine) {
+  if (!exam && mine) {
     h += answerHtml(q, mine);
-    setDock('<button data-do="next" id="nextBtn">' + (p.i < qs.length - 1 ? 'Next case' : 'See results') + '</button>');
+    setDock('<button data-do="next" id="nextBtn">' + (last ? 'See results' : 'Next case') + '</button>');
   } else {
     var ls = letters(q.options.length);
     h += '<div class="opts" id="opts">' + q.options.map(function(o, i){ return '<button class="opt" data-pick="' + ls[i] + '" data-l="' + ls[i] + '"><span class="l">' + ls[i] + '</span><span class="x">' + esc(o) + '</span></button>'; }).join('') + '</div>';
-    setDock('<button data-do="submit" id="submitBtn" disabled>' + (p.mode === 'exam' ? (p.i < qs.length - 1 ? 'Submit & next case' : 'Submit & finish') : 'Submit answer') + '</button>');
+    setDock('<button data-do="submit" id="submitBtn" disabled>' + (exam ? (last ? 'Submit & finish' : 'Submit & next case') : 'Submit answer') + '</button>');
   }
   app.innerHTML = '<div class="case"><div class="caseL">' + caseHtml(q) + '</div><div class="caseR">' + h + '</div></div>';
 }
@@ -353,26 +392,45 @@ function pick(l){
   var s = document.getElementById('submitBtn'); if (s) s.disabled = false;
 }
 function submit(){
-  var rec = cur.rec, p = progOf(rec); if (!p || !sel || p.answers[p.i]) return;
-  p.answers[p.i] = sel; progSave(rec, p);
-  if (p.mode === 'exam') return nextCase();
+  var rec = cur.rec, p = progOf(rec), r = p && (cur.re ? p.re : p), qi = cur.qi; if (!r || !sel || r.answers[qi]) return;
+  r.answers[qi] = sel;
+  if (cur.re && sel === rec.pack.questions[qi].answer) p.miss = missOf(rec, p).filter(function(i){ return i !== qi; });
+  progSave(rec, p);
+  if (!cur.re && p.mode === 'exam') return nextCase();
   showCase();
   var v = document.getElementById('verdict'), r = v && v.getBoundingClientRect();   // bring the verdict into view only when it is not
   if (r && (r.top < 70 || r.bottom > innerHeight - 90) && v.scrollIntoView) v.scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 function nextCase(){
   var rec = cur.rec, p = progOf(rec), n = rec.pack.questions.length; if (!p) return;
+  if (cur.re) return nextMistake(rec, p);
   if (p.i < n - 1) { p.i++; progSave(rec, p); showCase(); window.scrollTo(0, 0); return; }
   var s = 0; rec.pack.questions.forEach(function(q, i){ if (p.answers[i] === q.answer) s++; });
-  p.done = true; p.score = s; p.finishedAt = Date.now(); progSave(rec, p);
+  p.done = true; p.score = s; p.miss = null; p.miss = missOf(rec, p); p.finishedAt = Date.now(); progSave(rec, p);
   showResults();
+}
+function retry(){
+  var rec = cur.rec, p = progOf(rec), m = missOf(rec, p); if (!p || (!p.re && !m.length)) return;
+  if (!p.re) { p.miss = m; p.re = { list: m.slice(), i: 0, answers: {} }; progSave(rec, p); }
+  cur.re = true; showCase(); window.scrollTo(0, 0);
+}
+function nextMistake(rec, p){
+  var r = p.re; if (!r) return showSet(rec);
+  if (r.i < r.list.length - 1) { r.i++; progSave(rec, p); showCase(); window.scrollTo(0, 0); return; }
+  var ok = r.list.filter(function(i){ return r.answers[i] === rec.pack.questions[i].answer; }).length, left = missOf(rec, p).length;
+  delete p.re; progSave(rec, p);
+  cur.re = false; cur.view = 'mistakes'; cur.qi = -1;
+  setHead('My mistakes · ' + rec.title, false);
+  app.innerHTML = '<div class="card center"><div class="muted">Correct this time</div><div class="score" id="score">' + ok + ' / ' + r.list.length + '</div><p id="missLeft">' + (left ? nOf(left, 'case') + ' still to practise.' : 'No mistakes left in this set. Well done!') + '</p></div>';
+  setDock('<button class="alt" data-do="set" id="setBtn">Back to the set</button>' + (left ? '<button data-do="retry" id="retryBtn">Practise again</button>' : ''));
+  window.scrollTo(0, 0);
 }
 function showResults(){
   var rec = cur.rec, p = progOf(rec); if (!p || !p.done) return showSet(rec);
   var qs = rec.pack.questions, n = qs.length, pc = Math.round(p.score * 100 / n);
   cur.view = 'results'; cur.qi = -1;
   setHead('Results · ' + rec.title, false);
-  app.innerHTML = '<div class="card center"><div class="muted">Your score · ' + modeName(p.mode) + '</div><div class="score" id="score">' + p.score + ' / ' + n + '</div><div class="big">' + pc + '%</div></div>' +
+  app.innerHTML = '<div class="card center"><div class="muted">Your score · ' + modeName(p.mode) + '</div><div class="score" id="score">' + p.score + ' / ' + n + '</div><div class="big">' + pc + '%</div></div>' + missHtml(rec, p) +
     '<p class="muted small">Tap a case to see its answer and explanation.</p><div class="res">' + qs.map(function(q, i){
       var mine = p.answers[i], ok = mine === q.answer, t = topicOf(q), c = conceptOf(q);
       return '<button class="resrow" data-rev="' + i + '"><span class="n">' + (i + 1) + '</span><span class="mk ' + (ok ? 'ok' : mine ? 'no' : 'none') + '">' + (ok ? '✓' : mine ? '✗' : '–') + '</span>' +
@@ -405,10 +463,12 @@ function act(a){
   else if (a === 'review') showReview(0);
   else if (a === 'prev') showReview(cur.qi - 1);
   else if (a === 'nextrev') showReview(cur.qi + 1);
-  else if (a === 'again') showSet(cur.rec);
+  else if (a === 'again' || a === 'set') showSet(cur.rec);
+  else if (a === 'retry') retry();
 }
 document.addEventListener('click', function(e){
   var t = e.target;
+  if (t.id === 'installBtn' && installAsk) { installAsk.prompt(); installAsk = null; offlineNote(); return; }
   var z = t.closest('img[data-zoom]');
   if (z) { var o = document.createElement('div'); o.className = 'zoom'; o.innerHTML = '<img alt="" src="' + esc(z.getAttribute('src')) + '"><button class="x" aria-label="Close">✕</button>'; o.addEventListener('click', function(){ o.remove(); }); document.body.appendChild(o); return; }
   var b = t.closest('[data-pick],[data-do],[data-course],[data-set],[data-forget],[data-rev]'); if (!b) return;

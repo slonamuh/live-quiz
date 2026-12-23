@@ -26,7 +26,7 @@ const waitHead = (p, s) => p.waitForFunction(t => document.getElementById('ht').
   children.push(spawn('python3', ['-m', 'http.server', '8080', '--bind', '127.0.0.1', '--directory', ROOT], { cwd: ROOT, stdio: 'ignore' }));
   await waitUp(BASE + '/study/');
   const browser = await chromium.launch();
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
   const pics = fs.readFileSync(path.join(FIX, 'pictures.quiz.json'), 'utf8');   // answers C, F, B
   await ctx.route('**/sets/index.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ sets: [{ file: 'demo-course.quiz.json', title: 'Demo course set', description: 'Placeholder course set for testing.', n: 3 }] }) }));
   await ctx.route('**/sets/demo-course.quiz.json', r => r.fulfill({ contentType: 'application/json', body: pics }));
@@ -149,7 +149,7 @@ const waitHead = (p, s) => p.waitForFunction(t => document.getElementById('ht').
 
   // The same page at other addresses: a domain of our own, and a repository named owner.github.io.
   for (const [site, repo, what] of [['https://quiz.example.org', 'slonamuh/live-quiz', 'on a domain of its own the page asks for this repository’s sets'], ['https://some-owner.github.io', 'some-owner/some-owner.github.io', 'at the root of a github.io address it asks for the right repository']]) {
-    const c2 = await browser.newContext(), asked = [];
+    const c2 = await browser.newContext({ serviceWorkers: 'block' }), asked = [];
     await c2.route(site + '/**', async r => { const u = new URL(r.request().url()); const f = path.join(ROOT, u.pathname.endsWith('/') ? u.pathname + 'index.html' : u.pathname); r.fulfill(fs.existsSync(f) ? { path: f } : { status: 404 }); });
     await c2.route('https://api.github.com/**', r => { asked.push(new URL(r.request().url()).pathname); r.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify([{ name: 'fresh-upload.quiz.json', type: 'file' }]) }); });
     const D = await c2.newPage(); await D.goto(site + '/study/'); await D.waitForSelector('#course .setrow');
@@ -166,7 +166,7 @@ const waitHead = (p, s) => p.waitForFunction(t => document.getElementById('ht').
   await O.waitForSelector('#course .setrow');
   assert((await O.textContent('#course')).includes('Test pack with pictures') && (await O.textContent('#course')).includes('Couldn’t check for new course sets'), 'offline: the course sets opened before are still listed, with a note');
   log('On a laptop');
-  const lctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const lctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
   await lctx.route('**/sets/index.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ sets: [{ file: 'demo-course.quiz.json', title: 'Demo course set', n: 3 }] }) }));
   await lctx.route('**/sets/demo-course.quiz.json', r => r.fulfill({ contentType: 'application/json', body: pics }));
   const L = await lctx.newPage();
