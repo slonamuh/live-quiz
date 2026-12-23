@@ -191,6 +191,10 @@ Claude can also lay the cases out in a doc with three tabs (Questions, Answer ke
 | `CLAUDE.md` | Project notes Claude reads when you work on this repository in VS Code |
 | `.vscode/`, `.claude/settings.json` | VS Code tasks (set up, build, test, preview) and the commands Claude may run without asking |
 
+## License
+
+© 2026 slonamuh. All rights reserved: see [LICENSE](LICENSE). Teachers and students may use the published pages freely; copying or reusing the code needs permission.
+
 ## Credits
 
-[PeerJS](https://peerjs.com) (MIT License) for the WebRTC connections and [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) by Kazuhiko Arase (MIT License) for the QR codes. Both are bundled inside the pages.
+[PeerJS](https://peerjs.com) (MIT License) for the WebRTC connections and [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) by Kazuhiko Arase (MIT License) for the QR codes. Both are bundled inside the pages. Their license texts are in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).

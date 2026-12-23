@@ -2,6 +2,7 @@
   "name": "live-quiz",
   "version": "2.0.0",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "description": "Live classroom quiz: phones join by QR code, anonymous voting, reveal with explanations. Static pages + PeerJS, no backend.",
   "scripts": {
     "build": "python3 tools/build_pages.py",
