@@ -2965,9 +2965,10 @@ function readFile(file){
 
 /* ---------- boot ---------- */
 var started = false;
+function httpsAddr(){ return /^https?:$/.test(location.protocol) ? ' (' + esc('https://' + location.host + location.pathname) + ')' : ''; }
 function start(pack, key, mode, warns){
   if (started) return;
-  if (!HAS_CRYPTO) { library('<p class="warn">This browser can’t secure the session here. Open the player from its https address (https://slonamuh.github.io/live-quiz/) in Chrome.</p>'); return; }
+  if (!HAS_CRYPTO) { library('<p class="warn">This browser can’t secure the session here. Open the player from its https address'+httpsAddr()+' in Chrome.</p>'); return; }
   var c = checkPack(pack);                      // re-check packs that come back from browser storage too
   if (c.errs.length) { library(''); showLoadError(c.errs); return; }
   started = true; runApp(pack, key, mode, warns || c.warns);
@@ -3070,7 +3071,7 @@ function newSession(){
   conns = {}; kept = ''; save();
   loadKeys(false).then(function(){ startPeer(); render(true); }, keyFailure);
 }
-function keyFailure(){ app.innerHTML = '<div class="screen"><header class="top"><div class="title">Live quiz · player</div></header><main class="center"><div class="card"><h1>Can’t secure the session</h1><p>This browser refused to create the session key. Open the player from https://slonamuh.github.io/live-quiz/ in Chrome.</p></div></main><footer></footer></div>'; }
+function keyFailure(){ app.innerHTML = '<div class="screen"><header class="top"><div class="title">Live quiz · player</div></header><main class="center"><div class="card"><h1>Can’t secure the session</h1><p>This browser refused to create the session key. Open the player from its https address'+httpsAddr()+' in Chrome.</p></div></main><footer></footer></div>'; }
 function newCode(){                               // the old code is held by someone else: move the class to a fresh code
   S.code = makeCode(); save(); saveKeys(); conns = {}; busySince = 0; qrOpen = true; startPeer(); render(true);
 }
@@ -3633,7 +3634,7 @@ function settingsDialog(){                          // rarely changed things: th
   o.innerHTML = '<div class="cpanel setpanel" role="dialog" aria-modal="true" aria-labelledby="setT">'+
     '<div class="chead"><div><h2 id="setT">Settings</h2></div><button class="btn small xbtn" data-close aria-label="Close" title="Close (Esc)">✕</button></div>'+
     '<div class="cbody">'+
-      '<label for="su">Phone page address</label><input id="su" type="url" data-set="studentUrl" placeholder="https://your-name.github.io/live-quiz/join/" value="'+esc(settings.studentUrl)+'">'+
+      '<label for="su">Phone page address</label><input id="su" type="url" data-set="studentUrl" placeholder="https://your-address/join/" value="'+esc(settings.studentUrl)+'">'+
       '<span class="hint">Where the phone page is online; the QR code and the link open it. It fills itself in (this site’s join/ address), so there is normally nothing to change.</span>'+
       '<h3>Keys and clicker</h3><div class="keys">'+
         k(['Enter','Space','→'], 'Next step (a clicker’s Next button too)')+k(['D'], 'Discuss and revote (Practice)')+

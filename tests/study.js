@@ -133,6 +133,16 @@ const waitHead = (p, s) => p.waitForFunction(t => document.getElementById('ht').
   const titles = await G.$$eval('#course .setrow .st', ts => ts.map(t => t.textContent));
   assert(titles.length === 2 && titles.includes('Demo course set') && titles.includes('New upload set'), 'a file uploaded to sets/ on GitHub is listed even before the index is rebuilt (other files ignored)');
 
+  // The same page at other addresses: a domain of our own, and a repository named owner.github.io.
+  for (const [site, repo, what] of [['https://quiz.example.org', 'slonamuh/live-quiz', 'on a domain of its own the page asks for this repository’s sets'], ['https://some-owner.github.io', 'some-owner/some-owner.github.io', 'at the root of a github.io address it asks for the right repository']]) {
+    const c2 = await browser.newContext(), asked = [];
+    await c2.route(site + '/**', async r => { const u = new URL(r.request().url()); const f = path.join(ROOT, u.pathname.endsWith('/') ? u.pathname + 'index.html' : u.pathname); r.fulfill(fs.existsSync(f) ? { path: f } : { status: 404 }); });
+    await c2.route('https://api.github.com/**', r => { asked.push(new URL(r.request().url()).pathname); r.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify([{ name: 'fresh-upload.quiz.json', type: 'file' }]) }); });
+    const D = await c2.newPage(); await D.goto(site + '/study/'); await D.waitForSelector('#course .setrow');
+    assert(asked[0] === `/repos/${repo}/contents/sets` && (await D.textContent('#course')).includes('Fresh upload'), what);
+    await c2.close();
+  }
+
   log('Empty and offline lists');
   await ctx.unroute('**/sets/index.json');
   await ctx.route('**/sets/index.json', r => r.abort());
