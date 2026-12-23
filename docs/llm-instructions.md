@@ -153,7 +153,7 @@ These help the teacher choose a set and, later, read the results. The app shows 
 
 ### Pictures (only if the teacher provides them)
 
-Never invent, describe as attached, or link to pictures. If the teacher provides picture files and says which question uses which, add to that question `"image": "q7"` and optionally `"imageCaption": "…"` (shown under the case), or `"explainImage": "x7"` and `"explainCaption": "…"` (shown with the explanation). Then add a top-level `"images"` object mapping each id to the file name the teacher gave, for example `"images": {"q7": "q7-smear.jpg"}`. Tell the teacher in your report that the pack must be finished by embedding the pictures: `python3 tools/make_pack.py embed <pack file>`, or by asking Claude. The app rejects a pack whose pictures are not embedded yet.
+Never invent, describe as attached, or link to pictures. If the teacher provides picture files and says which question uses which, add to that question `"image": "q7"` and optionally `"imageCaption": "…"` (shown under the case), or `"explainImage": "x7"` and `"explainCaption": "…"` (shown with the explanation). A picture that belongs to one wrong option goes under its "why not" line: `"whyImages": {"B": "w7b"}` and optionally `"whyCaptions": {"B": "…"}`. Then add a top-level `"images"` object mapping each id to the file name the teacher gave, for example `"images": {"q7": "q7-smear.jpg"}`. Tell the teacher in your report that the pack must be finished by embedding the pictures: `python3 tools/make_pack.py embed <pack file>`, or by asking Claude. The app rejects a pack whose pictures are not embedded yet.
 
 ### JSON correctness
 - Use double quotes for all keys and strings. No comments, no trailing commas.

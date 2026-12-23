@@ -60,7 +60,29 @@ write_pack(make_pack('pictures', 'Test pack with pictures', pic_qs, created='202
                      images={'histo': os.path.join(tmp, 'histo.png'), 'chart': os.path.join(tmp, 'chart.png')}),
            os.path.join(FIX, 'pictures.quiz.json'))
 
-# 3) Files the player must reject with a clear message.
+# 3) A pack with a picture under some "why not" lines (whyImages / whyCaptions).
+red = Image.new('RGB', (640, 480), 'white'); g = ImageDraw.Draw(red)
+for x in range(60, 640, 120):
+    for y in range(60, 480, 120): g.ellipse([x - 40, y - 40, x + 40, y + 40], fill=(200, 60, 80))
+red.save(os.path.join(tmp, 'why-red.png'))
+blue = Image.new('RGB', (640, 480), 'white'); g = ImageDraw.Draw(blue)
+for x in range(40, 640, 100):
+    for y in range(40, 480, 100): g.rectangle([x - 30, y - 30, x + 30, y + 30], fill=(40, 70, 190))
+blue.save(os.path.join(tmp, 'why-blue.png'))
+why_qs = [
+    dict(stem='Test case one: two wrong options have pictures.', lead='Which option is correct?', options=o5, answer='C',
+         explain='Gamma is correct in this test.', why={'A': 'Alpha is wrong (red picture).', 'B': 'Beta is wrong (no picture).',
+                                                       'D': 'Delta is wrong (blue picture).', 'E': 'Epsilon is wrong.'},
+         whyImages={'A': 'wred', 'D': 'wblue'}, whyCaptions={'A': 'Red test picture'},
+         objective='Pictures under the why-not lines.'),
+    dict(stem='Test case two: no pictures.', lead='Pick B.', options=o5[:4], answer='B',
+         explain='Beta is correct.', why={'A': 'a', 'C': 'c', 'D': 'd'}, objective='Plain case.'),
+]
+write_pack(make_pack('why-pictures', 'Test pack with why-not pictures', why_qs, created='2026-12-18',
+                     images={'wred': os.path.join(tmp, 'why-red.png'), 'wblue': os.path.join(tmp, 'why-blue.png')}),
+           os.path.join(FIX, 'why-pictures.quiz.json'))
+
+# 4) Files the player must reject with a clear message.
 with open(os.path.join(FIX, 'broken.quiz.json'), 'w') as f:
     json.dump({'title': 'Broken', 'questions': [{'stem': 'x', 'lead': 'y', 'options': ['only one'], 'answer': 'A'}]}, f)
 with open(os.path.join(FIX, 'not-json.quiz.json'), 'w') as f:

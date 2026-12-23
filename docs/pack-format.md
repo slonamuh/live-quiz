@@ -69,6 +69,7 @@ A quiz pack is one UTF-8 JSON file, by convention named `<topic>-<NN>.quiz.json`
 `description`, `topic` and `concept` are for the teacher. The player shows them on the set-choosing page (the **Contents** button in "Recent sets" and in the lobby) and, once the quiz is over, under each question in the results list and as the last columns of the results CSV. They are never sent to phones and never shown on the screens during the quiz, so `concept` may name the answer.
 | `image`, `imageCaption` | optional | Picture id (from `images`) shown under the case, and its caption. |
 | `explainImage`, `explainCaption` | optional | Picture shown with the explanation at reveal. |
+| `whyImages`, `whyCaptions` | optional | Pictures for the "why not" lines: `whyImages` maps an option letter to a picture id in `images` (e.g. `{"A": "w3a", "D": "w3d"}`), `whyCaptions` maps the letter to its caption. Each picture is shown under that option's "why not" line after the reveal (screen, projector, phones, self-study; tap to enlarge). A letter without a `why` line, or the correct letter, is not shown. |
 
 ## Rules the player enforces
 

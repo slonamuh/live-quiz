@@ -97,6 +97,8 @@ header .t{font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;
 .why li{padding:8px 10px;border-radius:10px;margin:4px 0}
 .why li.mine{background:var(--bad-soft)}
 .why b{display:inline-block;width:1.4em}
+.why figure.qimg{margin:8px 0 2px 1.4em;text-align:left}
+.why figure.qimg img{max-height:34vh}
 .obj{border-top:1px dashed var(--line);margin-top:12px;padding-top:10px}
 details summary{cursor:pointer;color:var(--accent);font-weight:600;padding:6px 0}
 figure.qimg{margin:10px 0 12px;text-align:center}
@@ -324,7 +326,9 @@ function revealOf(R){
   if (!R || typeof R !== 'object') throw 0;
   var why = {};
   if (R.why != null) { if (typeof R.why !== 'object') throw 0; Object.keys(R.why).forEach(function(k){ if (/^[A-H]$/.test(k)) why[k] = str(R.why[k], 3000); }); }
-  return { answer: letter(R.answer), explain: optStr(R.explain, 20000), why: why, objective: optStr(R.objective, 3000), image: imageOf(R.image) };
+  var wim = {};
+  if (R.whyImages != null) { if (typeof R.whyImages !== 'object') throw 0; Object.keys(R.whyImages).forEach(function(k){ if (/^[A-H]$/.test(k)) wim[k] = imageOf(R.whyImages[k]); }); }
+  return { answer: letter(R.answer), explain: optStr(R.explain, 20000), why: why, objective: optStr(R.objective, 3000), image: imageOf(R.image), whyImages: wim };
 }
 function cleanState(m){
   try {
@@ -539,7 +543,7 @@ function revealHtml(x){                               // right or wrong, the opt
   html += optsHtml('reveal', x);
   var why = R.why || {}, wl = L.slice(0, q.options.length).filter(function(l){ return l !== R.answer && why[l]; });
   html += '<div class="card explain">' + (R.explain ? '<p style="margin-top:0">'+esc(R.explain)+'</p>' : '') + figHtml(R.image) +
-    (wl.length ? '<h3>Why not the others</h3><ul class="why">' + wl.map(function(l){ return '<li'+(fin && fin.c === l ? ' class="mine"' : '')+'><b>'+l+'</b>'+esc(why[l])+'</li>'; }).join('') + '</ul>' : '') +
+    (wl.length ? '<h3>Why not the others</h3><ul class="why">' + wl.map(function(l){ return '<li'+(fin && fin.c === l ? ' class="mine"' : '')+'><b>'+l+'</b>'+esc(why[l])+figHtml((R.whyImages || {})[l])+'</li>'; }).join('') + '</ul>' : '') +
     (R.objective ? '<p class="obj"><b>Take-home:</b> '+esc(R.objective)+'</p>' : '') + '</div>';
   html += '<details><summary>Show the case</summary><div class="stem">'+stemHtml(q.stem)+'</div>'+figHtml(q.image)+'<p class="lead">'+esc(q.lead)+'</p></details>';
   return html;

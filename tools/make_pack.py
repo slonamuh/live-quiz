@@ -79,6 +79,19 @@ def validate(pack):
         for key in ('image', 'explainImage'):
             if q.get(key) and q[key] not in images:
                 errs.append(f'Q{i}: picture {q[key]!r} is not in "images"')
+        wim = q.get('whyImages')
+        if wim is not None:
+            if not isinstance(wim, dict):
+                errs.append(f'Q{i}: "whyImages" must map option letters to picture ids')
+            else:
+                for l, pid in wim.items():
+                    if l not in letters:
+                        errs.append(f'Q{i}: "whyImages" has {l!r}, but there is no option {l}')
+                    elif not isinstance(pid, str) or pid not in images:
+                        errs.append(f'Q{i}: picture {pid!r} (why not {l}) is not in "images"')
+        wcap = q.get('whyCaptions')
+        if wcap is not None and (not isinstance(wcap, dict) or not all(isinstance(v, str) for v in wcap.values())):
+            errs.append(f'Q{i}: "whyCaptions" must map option letters to text')
         # optional, teacher-only: First Aid topic path (up to 3 levels) and the concept tested
         t = q.get('topic')
         if t is not None and not isinstance(t, str) and not (isinstance(t, list) and len(t) <= 3 and all(isinstance(x, str) for x in t)):
