@@ -8,6 +8,7 @@ Writes
     join/index.html   the phone page (…/join/), which the QR code and links open
     editor.html       the quiz editor
     study/index.html  self-study for one student on one device (…/study/)
+    study/sw.js, study/manifest.webmanifest   self-study without internet, and as an app on the home screen
     sets/index.json   the list of course sets in sets/ (title, description, number of cases), for self-study
     presenter.html    the player's old address: forwards to ./ (keeps ?open=, ?audience=, …)
 All are fully self-contained: the libraries are inlined, so the pages work
@@ -21,6 +22,14 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NM = os.path.join(ROOT, 'node_modules')
+
+
+# Self-study can be put on a phone's home screen (icons: tools/make_icons.py).
+MANIFEST = {
+    'name': 'Live Quiz: Self-study', 'short_name': 'Self-study', 'description': 'Practise clinical cases on your own, also without internet.',
+    'start_url': './', 'scope': './', 'display': 'standalone', 'background_color': '#f4f3ef', 'theme_color': '#f4f3ef',
+    'icons': [{'src': f'icon-{n}.png', 'sizes': f'{n}x{n}', 'type': 'image/png', 'purpose': p} for n in (192, 512) for p in ('any', 'maskable')],
+}
 
 
 # The player used to live at presenter.html: bookmarks, docs and old editor links still point there.
@@ -116,6 +125,16 @@ def main():
                 sys.exit(f'{name}: script {k} has a syntax error:\n{r.stderr}')
         with open(os.path.join(ROOT, name), 'w', encoding='utf-8') as f:
             f.write(html)
+    worker = shared(read(ROOT, 'src', 'study-sw.js'))
+    sw = os.path.join(ROOT, 'study', 'sw.js')
+    with open(sw, 'w', encoding='utf-8') as f:
+        f.write(worker)
+    if subprocess.run(['node', '--check', sw]).returncode:
+        sys.exit('study/sw.js has a syntax error')
+    import json
+    with open(os.path.join(ROOT, 'study', 'manifest.webmanifest'), 'w', encoding='utf-8') as f:
+        json.dump(MANIFEST, f, ensure_ascii=False, indent=1)
+        f.write('\n')
     print('Built', {n: os.path.getsize(os.path.join(ROOT, n)) for n, _ in pages}, '· course sets:', sets_index())
 
 

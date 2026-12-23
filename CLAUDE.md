@@ -29,9 +29,10 @@ Before changing how the pages talk to each other, read `docs/developer.md`. The 
 | `src/join.src.html` | `join/index.html` | students' phones |
 | `src/editor.src.html` | `editor.html` | teacher, writing sets |
 | `src/study.src.html` | `study/index.html` | students, self-study |
+| `src/study-sw.js` | `study/sw.js` | self-study without internet (never the player or the phone page) |
 | `src/shared/*` | built into several pages | theme, dark theme, pack checker, lab values |
 
-- `tools/build_pages.py` also writes `presenter.html` (a forwarder for the old address) and `sets/index.json`. The built pages are committed because GitHub Pages serves them; VS Code shows them as read-only.
+- `tools/build_pages.py` also writes `presenter.html` (a forwarder for the old address), `sets/index.json` and `study/manifest.webmanifest`. The built pages are committed because GitHub Pages serves them; VS Code shows them as read-only.
 - `tools/make_pack.py` checks quiz files and embeds pictures.
 - `tests/*.js` are Playwright tests driving a player and simulated phones; `tests/make_fixtures.py` rebuilds the fixtures.
 
@@ -43,7 +44,7 @@ npx playwright install chromium          # once, for the tests
 python3 -m pip install --user pillow     # once, for tests/editor.js (picture checks)
 
 npm run build                            # src → built pages, node --check on every script, leak scan
-npm test                                 # all 12 suites, about 2–3 minutes; screenshots go to tests/output/
+npm test                                 # all 13 suites, about 2–3 minutes; screenshots go to tests/output/
 node tests/study.js                      # one suite
 ```
 

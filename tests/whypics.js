@@ -35,7 +35,7 @@ const whyPics = (pg, sel) => pg.$$eval(sel, lis => lis.map(li => {
   const browser = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
 
   log('Self-study');
-  const sctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const sctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
   await sctx.route('**/sets/index.json', r => r.fulfill({ contentType: 'application/json', body: '{"sets":[]}' }));
   const S = await sctx.newPage();
   S.on('pageerror', e => { errors++; log('[study pageerror]', e.message); });

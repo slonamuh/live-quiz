@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>Live Quiz — Self-study</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Self-study">
+<meta name="theme-color" content="#f4f3ef" media="(prefers-color-scheme: light)">
 <style>
 /* Shared look, built into every page by tools/build_pages.py: one palette, one font, one button.
    The phone pages (join, study) also take theme-dark.css. Page-specific colours stay in each page. */
@@ -391,6 +396,24 @@ function openFile(f){
   }).then(function(rec){ showSet(rec); }, function(e){ homeMsg(e.message); });
 }
 
+/* ---------- without internet, and as an app (study-sw.js) ---------- */
+var installAsk = null, offlineReady = false;
+var asApp = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+var isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  navigator.serviceWorker.register('sw.js').then(function(){ return navigator.serviceWorker.ready; }).then(function(){ offlineReady = true; offlineNote(); }).catch(function(){});
+}
+window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); installAsk = e; offlineNote(); });
+window.addEventListener('appinstalled', function(){ installAsk = null; offlineNote(); });
+if (asApp && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function(){});   // ask the browser not to clear the sets
+function offlineNote(){
+  var el = document.getElementById('offline'); if (!el) return;
+  if (!offlineReady) { el.innerHTML = ''; return; }
+  el.innerHTML = '<h2>Without internet</h2><p class="muted small">This page and the sets you have opened on this device also work without internet.</p>' +
+    (asApp ? '' : installAsk ? '<button class="btn wide" id="installBtn">Install on this device</button>'
+      : isIOS ? '<p class="muted small">To add it to your phone like an app, tap Share, then “Add to Home Screen”. The new app starts empty: open your sets in it once.</p>' : '');
+}
+
 /* ---------- screens ---------- */
 var cur = null, sel = null, armed = '';
 function setHead(t, labs){
@@ -447,8 +470,10 @@ function home(msg){
     '<p class="muted small">For quiz files (.quiz.json) your teacher sends you. They are kept on this device.</p><div id="homemsg"></div>' +
     '<h2>Course sets</h2><div class="sets" id="course"><p class="muted">Loading…</p></div>' +
     '<h2>My sets</h2><div class="sets" id="mine"></div>' +
+    '<div id="offline"></div>' +
     '<p class="muted small" id="build" style="margin-top:32px">Live Quiz ' + BUILD + '</p>';
   if (msg) homeMsg(msg);
+  offlineNote();
   window.scrollTo(0, 0);
   Promise.all([courseSets(), idb.all()]).then(function(v){
     var list = v[0], recs = v[1] || [], byKey = {};
@@ -593,6 +618,7 @@ function act(a){
 }
 document.addEventListener('click', function(e){
   var t = e.target;
+  if (t.id === 'installBtn' && installAsk) { installAsk.prompt(); installAsk = null; offlineNote(); return; }
   var z = t.closest('img[data-zoom]');
   if (z) { var o = document.createElement('div'); o.className = 'zoom'; o.innerHTML = '<img alt="" src="' + esc(z.getAttribute('src')) + '"><button class="x" aria-label="Close">✕</button>'; o.addEventListener('click', function(){ o.remove(); }); document.body.appendChild(o); return; }
   var b = t.closest('[data-pick],[data-do],[data-course],[data-set],[data-forget],[data-rev]'); if (!b) return;
