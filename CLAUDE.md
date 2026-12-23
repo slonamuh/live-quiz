@@ -44,7 +44,7 @@ npx playwright install chromium          # once, for the tests
 python3 -m pip install --user pillow     # once, for tests/editor.js (picture checks)
 
 npm run build                            # src → built pages, node --check on every script, leak scan
-npm test                                 # all 13 suites, about 2–3 minutes; screenshots go to tests/output/
+npm test                                 # all 14 suites, about 2–3 minutes; screenshots go to tests/output/
 node tests/study.js                      # one suite
 ```
 
@@ -76,7 +76,7 @@ node tests/study.js                      # one suite
 - Take colours, fonts and buttons from `src/shared/theme.css` (`--accent`, `--soft`, `.btn` …); the phone pages also use `theme-dark.css`.
 - Modes:
   - **Practice** always runs together.
-  - **Exam** runs together or self-paced. Pace is offered only for Exam, and Shuffle only for Exam · Self-paced.
+  - **Exam** runs together or self-paced. Pace is offered only for Exam, and Shuffle only for Exam · Self-paced. (Self-study has its own order choice, for both modes.)
   - Voting always closes by itself once everyone has answered (there is no setting for it).
 - Every page must work on a phone, on a small laptop (1280×720 at the A+ text sizes) and on a projector.
 

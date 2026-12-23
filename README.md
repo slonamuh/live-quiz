@@ -36,6 +36,7 @@ Students can work through a set alone, on a phone or a laptop, with no teacher a
 - **Practice** (the answer and explanation after each case) or **Exam** (no answers until the end, then the score and **Review answers**). One case after another; the Labs button and picture zoom work as on the class phones.
 - Progress is kept on the device: closing the page and coming back offers **Continue**. At the end: the score and every case with ✓ / ✗, its topic and concept; tapping one shows its answer and explanation. Nothing is sent anywhere.
 - **Without internet:** after the first visit the page also opens without internet, with every set the student has opened on that device. A new course set must be opened once with internet. Students can add the page to their phone like an app: **Install on this device** at the bottom of the page (Chrome), or on an iPhone *Share → Add to Home Screen*. On an iPhone the new app starts empty, so sets are opened in it once more.
+- **Order of the cases:** **As in the set** or **Shuffled** (a new order at each start), for Practice and Exam. The choice is remembered on the device.
 - **Practise my mistakes:** after a set is finished, students can go through only the cases they missed, with the explanation after each. A case leaves the list once it is answered correctly; the last score stays as it was.
 
 ### Practice and Exam modes
