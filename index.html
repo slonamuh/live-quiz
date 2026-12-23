@@ -2640,7 +2640,7 @@ var qrcode = function() {
 <script>
 (function(){
 'use strict';
-var BUILD = 'v23 · 2026-12-18';                      // filled in by tools/build_pages.py
+var BUILD = 'v23 · 2026-12-23';                      // filled in by tools/build_pages.py
 var LET = 'ABCDEFGH'.split('');
 function letters(n){ return LET.slice(0, n); }
 var app = document.getElementById('app');
@@ -2917,10 +2917,10 @@ function start(pack, key, mode, warns){
     return;
   }
   var saved = store.get(SESSION_KEY);
-  if (saved && saved.packKey && saved.savedAt && Date.now() - saved.savedAt < 12*3600*1000 && (saved.played || []).length) {
+  if (saved && saved.packKey && saved.savedAt && Date.now() - saved.savedAt < 12*3600*1000 && ((saved.played || []).length || Object.keys(saved.everyone || {}).length)) {   // started, or phones have joined the lobby
     idb.get(saved.packKey).then(function(rec){
       if (!rec || !rec.pack) { library('<p class="hint">Your last session used “'+esc(saved.packTitle || 'a set')+'”. Load that file again to continue it, or choose another set.</p>'); return; }
-      var where = saved.phase === 'end' ? 'finished' : saved.phase === 'run' ? 'running self-paced' : 'at case ' + (saved.qi+1) + ' of ' + rec.n;
+      var where = saved.phase === 'end' ? 'finished' : saved.phase === 'run' ? 'running self-paced' : saved.phase === 'lobby' ? 'in the lobby' : 'at case ' + (saved.qi+1) + ' of ' + rec.n;
       app.innerHTML = '<div class="screen"><header class="top"><div class="title">Live quiz · player</div></header><main class="center"><div class="card">'+
         '<h1>Continue the last session?</h1><p><b>'+esc(rec.title)+'</b> — session <b>'+esc(saved.code)+'</b> was '+where+', with '+nOf(Object.keys(saved.everyone||{}).length, 'student')+'. Phones reconnect by themselves if you continue.</p>'+
         '<p><button class="btn primary big" id="resumeBtn">Continue session '+esc(saved.code)+'</button></p>'+

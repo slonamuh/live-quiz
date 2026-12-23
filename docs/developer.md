@@ -103,7 +103,7 @@ Phases: `lobby → vote (round 1) → closed → [vote (round 2) → closed] →
 ### Where state lives
 
 - **Projector window:** nothing; it gets everything from the laptop window. The laptop tab keeps the link id in `sessionStorage['livequiz-view-id']`.
-- **Player:** the session (code, phase, answers) in `localStorage['livequiz-session-v2']`, so a reload offers *Continue session*. Loaded packs are stored in IndexedDB (`livequiz` → `packs`) for the "Recent sets" list, and the session key in `livequiz` → `keys`. Packs from storage are checked again every time they are opened. Settings are in `localStorage['livequiz-settings-v1']`.
+- **Player:** the session (code, phase, answers) in `localStorage['livequiz-session-v2']`, so a reload offers *Continue session* (once the quiz has started, or a phone has joined the lobby). Loaded packs are stored in IndexedDB (`livequiz` → `packs`) for the "Recent sets" list, and the session key in `livequiz` → `keys`. Packs from storage are checked again every time they are opened. Settings are in `localStorage['livequiz-settings-v1']`.
 - **Phone:** only its random id per session code; the key fingerprint lives in the page address.
 - **Editor:** the unsaved draft in IndexedDB `livequiz-editor`; quizzes handed to the player in `livequiz` → `packs`.
 

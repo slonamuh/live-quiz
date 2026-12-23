@@ -99,7 +99,7 @@ The top bar of the player's first page and of the editor links the teacher pages
 2. Check the corner says **Live** (green).
 3. Keep the laptop **plugged in and awake**, and keep the player tab open until the end.
 
-If the player tab is reloaded or closed by accident, open it again: it offers **Continue session**, and phones reconnect by themselves with their answers kept.
+If the player tab is reloaded or closed by accident, open it again: it offers **Continue session**, and phones reconnect by themselves with their answers kept. This also works in the lobby, before the quiz starts, once at least one phone has joined.
 
 ---
 

@@ -101,6 +101,15 @@ async function lobbyUrl(P) { await P.waitForSelector('#code'); await P.waitForSe
   for (let i = 0; i < 3; i++) S.push(await phone(browser, url, 'S' + i, i === 2));
   for (const s of S) await s.waitForSelector('text=You’re in', { timeout: 25000 });
   await P.waitForFunction(() => document.querySelector('#joined b').textContent === '3', null, { timeout: 15000 });
+  const lobbyCode = await P.textContent('#code');
+  await P.reload();
+  await P.waitForSelector('#resumeBtn', { timeout: 10000 });
+  assert(/was in the lobby, with 3 students/.test(await P.textContent('.card')), 'a reload in the lobby offers to continue once students have joined');
+  await P.click('#resumeBtn');
+  assert((await lobbyUrl(P)) === url && (await P.textContent('#code')) === lobbyCode, '… with the same code and link');
+  await P.waitForFunction(() => document.querySelector('#joined b').textContent === '3', null, { timeout: 25000 });
+  for (const s of S) await s.waitForFunction(() => /You’re in/.test(document.body.textContent) && !document.querySelector('.banner'), null, { timeout: 25000 });
+  assert(true, '… and the phones come back by themselves');
   assert(await S[0].$eval('#labBtn', b => b.hidden), 'no Labs button before the quiz starts');
   await P.click('#startBtn');
   for (const s of S) await s.waitForSelector('.opt');
