@@ -279,10 +279,10 @@ function home(msg){
   cur = null; sel = null; armed = '';
   setHead('Self-study', false); setDock('');
   app.innerHTML = '<h1>Self-study</h1><p class="muted">Practise cases on your own, at your own pace. Your answers stay on this device; nothing is sent anywhere.</p>' +
-    '<h2>Course sets</h2><div class="sets" id="course"><p class="muted">Loading…</p></div>' +
-    '<h2>My sets</h2><div class="sets" id="mine"></div>' +
     '<label class="filebtn" id="fileBtn">Open a quiz file…<input type="file" id="file" class="vh" accept=".json,application/json"></label>' +
     '<p class="muted small">For quiz files (.quiz.json) your teacher sends you. They are kept on this device.</p><div id="homemsg"></div>' +
+    '<h2>Course sets</h2><div class="sets" id="course"><p class="muted">Loading…</p></div>' +
+    '<h2>My sets</h2><div class="sets" id="mine"></div>' +
     '<p class="muted small" id="build" style="margin-top:32px">Live Quiz ' + BUILD + '</p>';
   if (msg) homeMsg(msg);
   window.scrollTo(0, 0);
@@ -306,7 +306,7 @@ function home(msg){
     }).join('') : '<p class="muted small">None yet: open a quiz file your teacher sends you.</p>';
   });
 }
-function homeMsg(m){ var el = document.getElementById('homemsg'); if (el) el.innerHTML = '<div class="banner bad err">' + esc(m) + '</div>'; else home(m); }
+function homeMsg(m){ var el = document.getElementById('homemsg'); if (!el) return home(m); el.innerHTML = '<div class="banner bad err">' + esc(m) + '</div>'; var r = el.getBoundingClientRect(); if (r.top < 60 || r.bottom > innerHeight) el.scrollIntoView({ block: 'center' }); }
 
 function showSet(rec){
   if (!(history.state && history.state.study)) try { history.pushState({ study: 1 }, ''); } catch(e){}

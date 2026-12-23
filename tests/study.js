@@ -123,6 +123,20 @@ const waitHead = (p, s) => p.waitForFunction(t => document.getElementById('ht').
   assert(true, 'a set can be removed from the device');
   await S.screenshot({ path: `${OUT}/52-study-home.png` });
 
+  log('Many sets on the device');
+  const btnTop = () => S.$eval('#fileBtn', b => b.getBoundingClientRect().top), top0 = await btnTop();
+  for (let i = 1; i <= 12; i++) {
+    const p = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/pictures.quiz.json'), 'utf8')); p.title = 'Set number ' + i; p.questions[0].stem += ' ' + i;
+    await S.setInputFiles('#file', { name: `s${i}.quiz.json`, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(p)) });
+    await S.waitForSelector('#goBtn'); await S.click('#homeBtn'); await S.waitForFunction(n => document.querySelectorAll('#mine .setrow').length === n, i);
+  }
+  assert((await btnTop()) === top0 && top0 < 300, '“Open a quiz file…” stays at the top of the page, however many sets there are');
+  await S.screenshot({ path: `${OUT}/54-study-many.png` });
+  await S.evaluate(() => { window.scrollTo(0, document.body.scrollHeight); });
+  await S.setInputFiles('#file', { name: 'x.quiz.json', mimeType: 'application/json', buffer: Buffer.from('no') });
+  await S.waitForSelector('#homemsg .banner');
+  assert(await S.$eval('#homemsg', m => { const r = m.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), 'an error message is brought into view');
+
   log('Course sets uploaded on GitHub');
   await ctx.route('https://api.github.com/repos/test-owner/live-quiz/contents/sets', r => r.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' },
     body: JSON.stringify([{ name: 'demo-course.quiz.json', type: 'file' }, { name: 'new-upload_set.quiz.json', type: 'file' }, { name: 'README.md', type: 'file' }, { name: 'index.json', type: 'file' }]) }));
