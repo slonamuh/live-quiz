@@ -24,7 +24,7 @@ No accounts, no installation and no server to maintain. The pages are plain HTML
 4. **Voting closes** when everyone has answered, when the time runs out, or when you press **Enter**. The A–E bars appear (solid = sure, striped = guessing).
 5. **Optional discussion round (D):** students argue with a neighbour for 1–2 minutes and vote again; round 1 stays visible as a thin grey line.
 6. **Reveal (Enter):** the correct answer turns green and the explanation appears, with the most common wrong answer highlighted. Each phone privately shows whether that student was right, plus the explanation.
-7. **Next case (Enter)**. At the end the screen shows the class average and the cases sorted hardest first; every student sees their own score, which nobody else can see. **Download results (CSV)** saves the anonymous statistics.
+7. **Next case (Enter)**. At the end the screen shows the class average and the cases sorted hardest first; every student sees their own score, which nobody else can see. **Download results (CSV)** saves the anonymous statistics. The results also stay in this browser on this computer, even if you stop before the end: open the player's first page and look under **Past results** to view, download or remove them.
 
 **Teaching tip (peer instruction):** after round 1, if fewer than ~30% are correct, reveal and teach; if more than ~70%, reveal and move on; in between, use the discussion round. The second vote usually improves a lot.
 
@@ -145,6 +145,7 @@ Claude can also lay the cases out in a doc with three tabs (Questions, Answer ke
 - Students do not sign in and never type a name; results on screen are anonymous. A random ID on each phone lets a student reconnect and see their own score.
 - Questions travel from the teacher's browser to the phones only while the quiz runs. The phone page contains no questions, and neither does the player: both are empty until a pack is loaded.
 - Answer keys stay on the teacher's computer (and Google Drive).
+- **Past results** stay in the teacher's browser and hold class totals only, nothing about a single student.
 - The connection is set up through the free public PeerJS server (only to introduce the phones to the laptop); answers then go directly between the phone and the teacher's browser, encrypted by WebRTC.
 - **Phones check that they reached your screen.** Each session has its own digital key; the QR code and the link carry its fingerprint (the part after `#k=`), and the check code is a short version of it. A phone shows nothing from a screen that cannot prove it holds that key, so nobody can pose as your screen, even by taking over the session code while your laptop is asleep.
 - Share the link only with your class: anyone who has it can join and answer.
