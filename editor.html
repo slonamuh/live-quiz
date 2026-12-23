@@ -134,6 +134,13 @@ textarea:focus,input:focus{outline:2px solid var(--accent-soft);border-color:var
 .oact button:disabled{opacity:.35;cursor:default}
 .optrow .whybox{grid-column:2/4}
 .optrow .whybox textarea{min-height:2.4rem;font-size:.92rem;background:#fcfbf8}
+.wpic{display:flex;gap:.6rem;align-items:flex-start;margin-top:.35rem;font-size:.85rem}
+.wpic img{max-width:9rem;max-height:6.5rem;border-radius:6px;border:1px solid var(--line);background:#fff}
+.wpic .wmeta{flex:1;min-width:0}
+.wpic input.cap{width:100%;padding:.3rem .45rem;border:1px solid var(--line);border-radius:7px;margin:0 0 .3rem}
+.wpic.empty{align-items:center;padding:.3rem .45rem;border:1px dashed var(--line);border-radius:8px;background:#fcfbf8}
+.wpic.over{border-color:var(--accent);background:var(--accent-soft)}
+.wpic.busy{opacity:.6}
 .optrow .isright{grid-column:2/4;color:var(--good);font-weight:600;font-size:.88rem}
 .pics{display:flex;gap:.8rem;flex-wrap:wrap}
 .pic{border:1px solid var(--line);border-radius:10px;background:#fff;padding:.5rem;max-width:16rem;font-size:.85rem}
@@ -180,6 +187,7 @@ textarea:focus,input:focus{outline:2px solid var(--accent-soft);border-color:var
 .pv ul.popts{list-style:none;margin:.3rem 0 0;padding:0}
 .pv ul.popts li{margin:.1rem 0}
 .pv img{max-width:9cm;max-height:7cm;display:block;margin:.3rem 0}
+.pv img.wimg{max-height:5cm;max-width:8cm;display:block;margin:.2rem 0}
 .pv .cap{font-size:9.5pt;color:#333;margin:0 0 .3rem}
 .pv table{border-collapse:collapse;margin:.4rem 0 1rem}
 .pv td,.pv th{border:1px solid #999;padding:.2rem .5rem;font-size:10.5pt;text-align:left;vertical-align:top}
@@ -206,7 +214,7 @@ const IMG_RE = /^data:image\/(png|jpeg|gif|webp|svg\+xml);base64,[A-Za-z0-9+\/=]
 const SESSION_KEY = 'livequiz-session-v2';
 const app = document.getElementById('app'), fileInput = document.getElementById('fileInput'), picInput = document.getElementById('picInput'), printView = document.getElementById('printView');
 const nOf = (n, word) => { n = +n || 0; return n + ' ' + word + (n === 1 ? '' : 's'); };   // 1 case, 2 cases
-const BUILD = 'v22 · 2026-11-19';                      // filled in by tools/build_pages.py
+const BUILD = 'v23 · 2026-12-18';                      // filled in by tools/build_pages.py
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const str = v => (typeof v === 'string' ? v : (v == null ? '' : String(v)));
 const today = () => new Date().toISOString().slice(0, 10);
@@ -244,7 +252,7 @@ function hash(s){ let h1 = 0xdeadbeef, h2 = 0x41c6ce57; for (let i = 0, ch; i < 
 function packKey(p){ const base = slug(p.id || p.title || 'quiz') || 'quiz'; return base + '-' + hash(JSON.stringify(p.questions) + JSON.stringify(Object.keys(p.images || {}))); }
 
 /* ---------- the quiz being edited ---------- */
-const QKEYS = ['stem', 'lead', 'options', 'answer', 'explain', 'why', 'objective', 'topic', 'concept'];
+const QKEYS = ['stem', 'lead', 'options', 'answer', 'explain', 'why', 'whyImages', 'whyCaptions', 'objective', 'topic', 'concept'];
 /* First Aid for the USMLE Step 1 chapter names (Sections II and III): suggested as the first topic level. */
 const FA_CHAPTERS = ['Biochemistry', 'Immunology', 'Microbiology', 'Pathology', 'Pharmacology', 'Public Health Sciences',
   'Cardiovascular', 'Endocrine', 'Gastrointestinal', 'Hematology and Oncology', 'Musculoskeletal, Skin, and Connective Tissue',
@@ -259,7 +267,7 @@ let sourceKey = null;   // the "Recent sets" entry this came from
 let dirty = false;
 let armed = '';         // a destructive button waiting for its second click
 
-/* Item = { stem, lead, opts: [{ t, w }], c (correct index or -1), explain, objective, topic: [chapter, subtopic, entry], concept,
+/* Item = { stem, lead, opts: [{ t, w, wi ("why not" picture id), wc (its caption) }], c (correct index or -1), explain, objective, topic: [chapter, subtopic, entry], concept,
            extra: {image, imageCaption, …, unknown fields} } */
 function blankItem(){ return { stem: '', lead: '', opts: [0,1,2,3,4].map(() => ({ t: '', w: '' })), c: -1, explain: '', objective: '', topic: ['', '', ''], concept: '', extra: {} }; }
 function fromPack(p){
@@ -269,9 +277,11 @@ function fromPack(p){
     q = (q && typeof q === 'object') ? q : {};
     const opts = Array.isArray(q.options) ? q.options.map(str) : [];
     const why = (q.why && typeof q.why === 'object') ? q.why : {};
+    const obj = x => (x && typeof x === 'object' && !Array.isArray(x)) ? x : {};
+    const wimg = obj(q.whyImages), wcap = obj(q.whyCaptions);
     const extra = {};
     Object.keys(q).forEach(k => { if (QKEYS.indexOf(k) < 0) extra[k] = q[k]; });
-    return { stem: str(q.stem), lead: str(q.lead), opts: opts.map((t, i) => ({ t: t, w: str(why[LET[i]]) })), c: LET.slice(0, opts.length).indexOf(q.answer),
+    return { stem: str(q.stem), lead: str(q.lead), opts: opts.map((t, i) => { const o = { t: t, w: str(why[LET[i]]) }; if (str(wimg[LET[i]])) { o.wi = wimg[LET[i]]; if (str(wcap[LET[i]])) o.wc = wcap[LET[i]]; } return o; }), c: LET.slice(0, opts.length).indexOf(q.answer),
              explain: str(q.explain), objective: str(q.objective), topic: topicIn(q.topic), concept: str(q.concept), extra: extra };
   });
   return { meta: meta, images: images, items: items };
@@ -286,6 +296,9 @@ function toPack(){
     if (it.explain.trim()) q.explain = it.explain;
     const why = {}; it.opts.forEach((o, i) => { if (i !== it.c && o.w.trim()) why[LET[i]] = o.w; });
     if (Object.keys(why).length) q.why = why;
+    const wi = {}, wc = {};
+    it.opts.forEach((o, i) => { if (i !== it.c && o.wi && typeof Q.images[o.wi] === 'string') { wi[LET[i]] = o.wi; if (o.wc && o.wc.trim()) wc[LET[i]] = o.wc; } });
+    if (Object.keys(wi).length) { q.whyImages = wi; if (Object.keys(wc).length) q.whyCaptions = wc; }
     if (it.objective.trim()) q.objective = it.objective;
     const tp = it.topic.map(x => x.trim()); while (tp.length && !tp[tp.length - 1]) tp.pop();
     if (tp.length) q.topic = tp;
@@ -314,6 +327,7 @@ function checkItem(it){
   if (it.c < 0 || it.c >= n) e.push('Tick the correct answer.');
   ['image', 'explainImage'].forEach(k => { if (it.extra[k] && !(typeof Q.images[it.extra[k]] === 'string' && IMG_RE.test(Q.images[it.extra[k]]))) e.push('Picture “' + it.extra[k] + '” is missing from the set.'); });
   ['image', 'explainImage'].forEach(k => { const u = it.extra[k] && Q.images[it.extra[k]]; if (typeof u === 'string' && u.length > 600 * 1024) w.push('A picture is large (' + Math.round(u.length / 1024) + ' KB); phones may load it slowly. Add it again to shrink it.'); });
+  it.opts.forEach((o, i) => { if (o.wi && i !== it.c && !(typeof Q.images[o.wi] === 'string' && IMG_RE.test(Q.images[o.wi]))) e.push('Picture “' + o.wi + '” (why not ' + LET[i] + ') is missing from the set.'); });
   if (!it.explain.trim()) w.push('No explanation.');
   const noWhy = ls.filter((l, i) => i !== it.c && it.opts[i].t.trim() && !it.opts[i].w.trim());
   if (it.c >= 0 && noWhy.length) w.push('No “why not” for ' + noWhy.join(', ') + '.');
@@ -542,7 +556,7 @@ function renderCase(){
         '<div class="oact"><button data-oup="' + i + '" title="Move up"' + (i === 0 ? ' disabled' : '') + '>↑</button><button data-odown="' + i + '" title="Move down"' + (i === n - 1 ? ' disabled' : '') + '>↓</button>' +
           '<button data-odel="' + i + '" title="Remove option"' + (n <= 2 ? ' disabled' : '') + '>×</button></div>' +
         (i === it.c ? '<div class="isright">✓ Correct answer</div>' :
-          '<div class="whybox"><textarea data-w="' + i + '" placeholder="Why not ' + LET[i] + ': the clue in the case that rules it out, and the patient in whom it would be right" aria-label="Why not ' + LET[i] + '">' + esc(o.w) + '</textarea></div>') +
+          '<div class="whybox"><textarea data-w="' + i + '" placeholder="Why not ' + LET[i] + ': the clue in the case that rules it out, and the patient in whom it would be right" aria-label="Why not ' + LET[i] + '">' + esc(o.w) + '</textarea>' + whyPicSlot(o, i) + '</div>') +
       '</div>').join('') + '</div>' +
       '<div class="toolrow ansrow"><button class="btn small" data-act="addopt"' + (n >= 8 ? ' disabled' : '') + '>+ Add option</button>' +
         (it.c >= 0 ? '<label class="hint">Move the correct answer to <select data-act="moveans" aria-label="Move the correct answer to letter">' +
@@ -581,6 +595,7 @@ document.addEventListener('input', e => {
   else if (t.hasAttribute('data-w')) it.opts[+t.getAttribute('data-w')].w = t.value;
   else if (t.hasAttribute('data-tp')) it.topic[+t.getAttribute('data-tp')] = t.value;
   else if (t.hasAttribute('data-cap')) { const k = t.getAttribute('data-cap'); if (t.value.trim()) it.extra[k] = t.value; else delete it.extra[k]; }
+  else if (t.hasAttribute('data-wcap')) { const o = it.opts[+t.getAttribute('data-wcap')]; if (t.value.trim()) o.wc = t.value; else delete o.wc; }
   else return;
   if (t.getAttribute('data-f') === 'stem') wordCount();
   changed(false);
@@ -599,7 +614,7 @@ document.addEventListener('click', e => {
   if (b.hasAttribute('data-odown')) { const i = +b.getAttribute('data-odown'); swapOpt(i, i + 1); changed(true); return; }
   if (b.hasAttribute('data-pic-add')) { pickPicture(b.getAttribute('data-pic-add')); return; }
   if (b.hasAttribute('data-pic-del')) { removePicture(it, b.getAttribute('data-pic-del')); changed(true); return; }
-  if (b.hasAttribute('data-odel')) { const i = +b.getAttribute('data-odel'); it.opts.splice(i, 1); if (it.c === i) it.c = -1; else if (it.c > i) it.c--; changed(true); return; }
+  if (b.hasAttribute('data-odel')) { const i = +b.getAttribute('data-odel'), gone = it.opts.splice(i, 1)[0]; if (it.c === i) it.c = -1; else if (it.c > i) it.c--; if (gone && gone.wi && !imageUsed(gone.wi)) delete Q.images[gone.wi]; changed(true); return; }
   if (!act) return;
   if (act === 'addopt') { it.opts.push({ t: '', w: '' }); changed(true); setTimeout(() => { const ins = document.querySelectorAll('input.otext'); if (ins.length) ins[ins.length - 1].focus(); }, 0); }
   else if (act === 'up' && cur > 0) { [Q.items[cur - 1], Q.items[cur]] = [Q.items[cur], Q.items[cur - 1]]; cur--; changed(true); }
@@ -641,9 +656,27 @@ function picSlot(it, k){
 let picTarget = 'image';
 function pickPicture(k){ picTarget = k; picInput.value = ''; picInput.click(); }
 picInput.addEventListener('change', () => { const f = picInput.files && picInput.files[0]; if (f) addPicture(f, picTarget); });
-function imageUsed(id, exceptItem, exceptKey){ return Q.items.some(it => ['image', 'explainImage'].some(k => it.extra[k] === id && !(it === exceptItem && k === exceptKey))); }
-function removePicture(it, k){ const id = it.extra[k]; delete it.extra[k]; delete it.extra[CAP[k]]; if (id && !imageUsed(id)) delete Q.images[id]; }
-function newImageId(k){ let id; do { id = (k === 'image' ? 'q-' : 'x-') + Math.random().toString(36).slice(2, 8); } while (Q.images[id]); return id; }
+/* slots: 'image' (with the case), 'explainImage' (at the reveal), 'w0'…'w7' (under the "why not" line of that option) */
+const isWhy = k => /^w[0-7]$/.test(k);
+function slotId(it, k){ if (isWhy(k)) { const o = it.opts[+k.slice(1)]; return (o && o.wi) || ''; } return it.extra[k] || ''; }
+function setSlot(it, k, id){
+  if (isWhy(k)) { const o = it.opts[+k.slice(1)]; if (!o) return; if (id) o.wi = id; else { delete o.wi; delete o.wc; } return; }
+  if (id) it.extra[k] = id; else { delete it.extra[k]; delete it.extra[CAP[k]]; }
+}
+function imageUsed(id, exceptItem, exceptKey){
+  return Q.items.some(it => ['image', 'explainImage'].some(k => it.extra[k] === id && !(it === exceptItem && k === exceptKey)) ||
+    it.opts.some((o, i) => o.wi === id && !(it === exceptItem && exceptKey === 'w' + i)));
+}
+function removePicture(it, k){ const id = slotId(it, k); setSlot(it, k, ''); if (id && !imageUsed(id)) delete Q.images[id]; }
+function newImageId(k){ let id; do { id = (k === 'image' ? 'q-' : isWhy(k) ? 'w-' : 'x-') + Math.random().toString(36).slice(2, 8); } while (Q.images[id]); return id; }
+function whyPicSlot(o, i){
+  const k = 'w' + i, src = o.wi && Q.images[o.wi];
+  if (!o.wi) return '<div class="wpic empty" data-slot="' + k + '" tabindex="0"><button class="btn small" data-pic-add="' + k + '">+ Picture for why not ' + LET[i] + '</button><span class="hint">or drop / paste one here</span></div>';
+  return '<div class="wpic" data-slot="' + k + '" tabindex="0">' +
+    (typeof src === 'string' && IMG_RE.test(src) ? '<img alt="" data-src="' + esc(o.wi) + '">' : '<p class="err">Picture missing</p>') +
+    '<div class="wmeta"><input class="cap" type="text" data-wcap="' + i + '" value="' + esc(o.wc || '') + '" placeholder="Caption (optional)" aria-label="Caption of the picture for why not ' + LET[i] + '">' +
+    '<div class="pact"><button class="btn small" data-pic-add="' + k + '">Replace…</button><button class="btn small danger" data-pic-del="' + k + '">Remove</button></div></div></div>';
+}
 function loadBitmap(file){
   if (window.createImageBitmap && file.type !== 'image/svg+xml') return createImageBitmap(file).catch(() => loadImg(file));
   return loadImg(file);
@@ -679,11 +712,11 @@ async function addPicture(file, k){
   try {
     const r = await processImage(file);
     if (!IMG_RE.test(r.url)) throw new Error('This picture could not be converted.');
-    const old = it.extra[k], id = newImageId(k);
-    Q.images[id] = r.url; it.extra[k] = id;
+    const old = slotId(it, k), id = newImageId(k);
+    Q.images[id] = r.url; setSlot(it, k, id);
     if (old && !imageUsed(old)) delete Q.images[old];
     changed(true);
-    toast('Picture added ' + (k === 'image' ? 'to the case' : 'to the reveal') + ': ' + r.w + ' × ' + r.h + ', ' + r.type + ', ' + r.kb + ' KB.');
+    toast('Picture added ' + (k === 'image' ? 'to the case' : isWhy(k) ? 'to “why not ' + LET[+k.slice(1)] + '”' : 'to the reveal') + ': ' + r.w + ' × ' + r.h + ', ' + r.type + ', ' + r.kb + ' KB.');
   } catch(e){ if (slot) slot.classList.remove('busy'); toast(e.message || 'This picture could not be added.'); }
 }
 function imageFrom(list){ for (const f of Array.from(list || [])) { const file = f.getAsFile ? (f.kind === 'file' ? f.getAsFile() : null) : f; if (file && /^image\//.test(file.type)) return file; } return null; }
@@ -705,7 +738,7 @@ document.addEventListener('paste', e => {
   const f = imageFrom(e.clipboardData && (e.clipboardData.files && e.clipboardData.files.length ? e.clipboardData.files : e.clipboardData.items)); if (!f) return;   // ordinary text paste
   e.preventDefault();
   const a = document.activeElement, sl = a && a.closest && a.closest('[data-slot]');
-  const k = sl ? sl.getAttribute('data-slot') : (a && a.matches && a.matches('#expIn, #objIn, [data-w]') ? 'explainImage' : 'image');
+  const k = sl ? sl.getAttribute('data-slot') : (a && a.matches && a.matches('[data-w]') ? 'w' + a.getAttribute('data-w') : a && a.matches && a.matches('#expIn, #objIn') ? 'explainImage' : 'image');
   addPicture(f, k);
 });
 
@@ -780,6 +813,7 @@ function stemPrint(stem){
   flush(); return html;
 }
 function picPrint(it, k){ const id = it.extra[k]; if (!id || !(typeof Q.images[id] === 'string' && IMG_RE.test(Q.images[id]))) return ''; return '<img alt="" data-src="' + esc(id) + '">' + (it.extra[CAP[k]] ? '<p class="cap">' + esc(it.extra[CAP[k]]) + '</p>' : ''); }
+function whyPrint(o){ if (!o.wi || !(typeof Q.images[o.wi] === 'string' && IMG_RE.test(Q.images[o.wi]))) return ''; return '<img class="wimg" alt="" data-src="' + esc(o.wi) + '">' + (o.wc ? '<p class="cap">' + esc(o.wc) + '</p>' : ''); }
 function buildPrint(mode){
   const title = Q.meta.title || 'Untitled set', n = Q.items.length;
   let html = '<h1>' + esc(title) + '</h1><p class="subt">' + n + ' case' + (n === 1 ? '' : 's') + (mode === 'q' ? '' : ' · with answers') + '</p>';
@@ -792,7 +826,7 @@ function buildPrint(mode){
   }
   if (mode === 'x') {
     html += '<div class="newpage"><h2>Explanations</h2>' + Q.items.map((it, i) => {
-      const why = it.opts.map((o, j) => (j !== it.c && o.w.trim()) ? '<li><b>' + LET[j] + '</b> — ' + esc(o.w) + '</li>' : '').join('');
+      const why = it.opts.map((o, j) => (j !== it.c && o.w.trim()) ? '<li><b>' + LET[j] + '</b> — ' + esc(o.w) + whyPrint(o) + '</li>' : '').join('');
       const tp = it.topic.map(x => x.trim()).filter(Boolean), meta = tp.join(' › ') + (tp.length && it.concept.trim() ? ' · ' : '') + it.concept.trim();
       return '<div class="q"><h3>' + (i + 1) + '. Answer: ' + (it.c >= 0 ? LET[it.c] + ' — ' + esc(it.opts[it.c].t) : '—') + '</h3>' + (meta ? '<p class="cap">' + esc(meta) + '</p>' : '') +
         (it.explain ? '<p>' + esc(it.explain) + '</p>' : '') + picPrint(it, 'explainImage') + (why ? '<p>Why not the others:</p><ul>' + why + '</ul>' : '') +

@@ -11,6 +11,10 @@ function topicOf(q){
   return t.map(function(x){ return typeof x === 'string' ? x.trim() : ''; }).filter(Boolean).slice(0, 3);
 }
 function conceptOf(q){ return q && typeof q.concept === 'string' ? q.concept.trim() : ''; }
+/* Optional "why not" pictures: whyImages maps an option letter to a picture id in images, whyCaptions the letter to
+   its caption. Shown under that option's "why not" line after the answer is revealed. */
+function whyPicOf(q, l){ var w = q && q.whyImages; return w && typeof w === 'object' && !Array.isArray(w) && typeof w[l] === 'string' ? w[l] : ''; }
+function whyCapOf(q, l){ var w = q && q.whyCaptions; return w && typeof w === 'object' && !Array.isArray(w) && typeof w[l] === 'string' ? w[l] : ''; }
 function checkPack(p){
   var errs = [], warns = [];
   if (!p || typeof p !== 'object' || Array.isArray(p)) return { errs: ['This file is not a quiz file.'], warns: [] };
@@ -27,6 +31,16 @@ function checkPack(p){
     var ls = letters(q.options.length);
     if (ls.indexOf(q.answer) < 0) errs.push(n + 'the correct answer must be one of ' + ls.join(', ') + '.');
     ['image', 'explainImage'].forEach(function(k){ if (q[k] && !images[q[k]]) errs.push(n + 'picture “' + q[k] + '” is missing from the pack.'); });
+    if (q.whyImages != null) {
+      if (typeof q.whyImages !== 'object' || Array.isArray(q.whyImages)) errs.push(n + 'the “why not” pictures must pair option letters with picture names.');
+      else Object.keys(q.whyImages).forEach(function(l){
+        var id = q.whyImages[l];
+        if (ls.indexOf(l) < 0) errs.push(n + 'a “why not” picture is given for ' + l + ', but there is no option ' + l + '.');
+        else if (typeof id !== 'string' || !images[id]) errs.push(n + 'picture “' + id + '” is missing from the pack.');
+      });
+    }
+    if (q.whyCaptions != null && (typeof q.whyCaptions !== 'object' || Array.isArray(q.whyCaptions) || Object.keys(q.whyCaptions).some(function(l){ return typeof q.whyCaptions[l] !== 'string'; })))
+      errs.push(n + 'the “why not” picture captions must be text.');
     if (q.topic != null && typeof q.topic !== 'string' && !(Array.isArray(q.topic) && q.topic.length <= 3 && q.topic.every(function(t){ return typeof t === 'string'; }))) errs.push(n + 'the topic must be up to 3 names: chapter, subtopic, entry.');
     if (q.concept != null && typeof q.concept !== 'string') errs.push(n + 'the concept must be text.');
     if (!q.explain) warns.push('Case ' + (i+1) + ' has no explanation.');

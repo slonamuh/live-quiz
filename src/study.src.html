@@ -65,8 +65,10 @@ h2{font-size:1.1rem;margin:22px 0 8px}
 .explain h3{margin:16px 0 6px;font-size:1rem}
 .why{list-style:none;margin:0;padding:0}
 .why li{padding:8px 10px;border-radius:10px;margin:4px 0}
-.why li.mine{background:var(--bad-soft)}
+.why li.mine{background:var(--bad-soft);display:block}
 .why b{display:inline-block;width:1.4em}
+.why figure.qimg{margin:8px 0 2px 1.4em;text-align:left}
+.why figure.qimg img{max-height:34vh}
 .obj{border-top:1px dashed var(--line);margin-top:12px;padding-top:10px}
 figure.qimg{margin:10px 0 12px;text-align:center}
 figure.qimg img{max-width:100%;max-height:55vh;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:zoom-in}
@@ -258,7 +260,7 @@ function answerHtml(q, mine){                     // the answer, the options mar
     return '<button class="opt ' + (l === q.answer ? 'correct' : l === mine ? 'wrong' : 'fade') + '" disabled data-l="' + l + '"><span class="l">' + l + '</span><span class="x">' + esc(o) + '</span></button>'; }).join('') + '</div>';
   var wl = ls.filter(function(l){ return l !== q.answer && why[l]; });
   return banner + opts + '<div class="card explain">' + (q.explain ? '<p style="margin-top:0">' + esc(q.explain) + '</p>' : '<p class="muted" style="margin-top:0">No explanation in this set.</p>') + fig(q.explainImage, q.explainCaption) +
-    (wl.length ? '<h3>Why not the others</h3><ul class="why">' + wl.map(function(l){ return '<li' + (l === mine ? ' class="mine"' : '') + '><b>' + l + '</b>' + esc(why[l]) + '</li>'; }).join('') + '</ul>' : '') +
+    (wl.length ? '<h3>Why not the others</h3><ul class="why">' + wl.map(function(l){ return '<li' + (l === mine ? ' class="mine"' : '') + '><b>' + l + '</b>' + esc(why[l]) + fig(whyPicOf(q, l), whyCapOf(q, l)) + '</li>'; }).join('') + '</ul>' : '') +
     (q.objective ? '<p class="obj"><b>Take-home:</b> ' + esc(q.objective) + '</p>' : '') + '</div>';
 }
 function statusOf(rec){

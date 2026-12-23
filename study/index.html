@@ -105,8 +105,10 @@ h2{font-size:1.1rem;margin:22px 0 8px}
 .explain h3{margin:16px 0 6px;font-size:1rem}
 .why{list-style:none;margin:0;padding:0}
 .why li{padding:8px 10px;border-radius:10px;margin:4px 0}
-.why li.mine{background:var(--bad-soft)}
+.why li.mine{background:var(--bad-soft);display:block}
 .why b{display:inline-block;width:1.4em}
+.why figure.qimg{margin:8px 0 2px 1.4em;text-align:left}
+.why figure.qimg img{max-height:34vh}
 .obj{border-top:1px dashed var(--line);margin-top:12px;padding-top:10px}
 figure.qimg{margin:10px 0 12px;text-align:center}
 figure.qimg img{max-width:100%;max-height:55vh;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:zoom-in}
@@ -175,7 +177,7 @@ fieldset.mode input{margin-top:4px;width:18px;height:18px;flex:none}
 var LET = 'ABCDEFGH'.split('');
 function letters(n){ return LET.slice(0, n); }
 function nOf(n, word){ n = +n || 0; return n + ' ' + word + (n === 1 ? '' : 's'); }   // 1 case, 2 cases
-var BUILD = 'v22 · 2026-11-19';                      // filled in by tools/build_pages.py
+var BUILD = 'v23 · 2026-12-18';                      // filled in by tools/build_pages.py
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function str(x){ return typeof x === 'string' ? x.trim() : ''; }
 var app = document.getElementById('app'), dock = document.getElementById('dock');
@@ -192,6 +194,10 @@ function topicOf(q){
   return t.map(function(x){ return typeof x === 'string' ? x.trim() : ''; }).filter(Boolean).slice(0, 3);
 }
 function conceptOf(q){ return q && typeof q.concept === 'string' ? q.concept.trim() : ''; }
+/* Optional "why not" pictures: whyImages maps an option letter to a picture id in images, whyCaptions the letter to
+   its caption. Shown under that option's "why not" line after the answer is revealed. */
+function whyPicOf(q, l){ var w = q && q.whyImages; return w && typeof w === 'object' && !Array.isArray(w) && typeof w[l] === 'string' ? w[l] : ''; }
+function whyCapOf(q, l){ var w = q && q.whyCaptions; return w && typeof w === 'object' && !Array.isArray(w) && typeof w[l] === 'string' ? w[l] : ''; }
 function checkPack(p){
   var errs = [], warns = [];
   if (!p || typeof p !== 'object' || Array.isArray(p)) return { errs: ['This file is not a quiz file.'], warns: [] };
@@ -208,6 +214,16 @@ function checkPack(p){
     var ls = letters(q.options.length);
     if (ls.indexOf(q.answer) < 0) errs.push(n + 'the correct answer must be one of ' + ls.join(', ') + '.');
     ['image', 'explainImage'].forEach(function(k){ if (q[k] && !images[q[k]]) errs.push(n + 'picture “' + q[k] + '” is missing from the pack.'); });
+    if (q.whyImages != null) {
+      if (typeof q.whyImages !== 'object' || Array.isArray(q.whyImages)) errs.push(n + 'the “why not” pictures must pair option letters with picture names.');
+      else Object.keys(q.whyImages).forEach(function(l){
+        var id = q.whyImages[l];
+        if (ls.indexOf(l) < 0) errs.push(n + 'a “why not” picture is given for ' + l + ', but there is no option ' + l + '.');
+        else if (typeof id !== 'string' || !images[id]) errs.push(n + 'picture “' + id + '” is missing from the pack.');
+      });
+    }
+    if (q.whyCaptions != null && (typeof q.whyCaptions !== 'object' || Array.isArray(q.whyCaptions) || Object.keys(q.whyCaptions).some(function(l){ return typeof q.whyCaptions[l] !== 'string'; })))
+      errs.push(n + 'the “why not” picture captions must be text.');
     if (q.topic != null && typeof q.topic !== 'string' && !(Array.isArray(q.topic) && q.topic.length <= 3 && q.topic.every(function(t){ return typeof t === 'string'; }))) errs.push(n + 'the topic must be up to 3 names: chapter, subtopic, entry.');
     if (q.concept != null && typeof q.concept !== 'string') errs.push(n + 'the concept must be text.');
     if (!q.explain) warns.push('Case ' + (i+1) + ' has no explanation.');
@@ -394,7 +410,7 @@ function answerHtml(q, mine){                     // the answer, the options mar
     return '<button class="opt ' + (l === q.answer ? 'correct' : l === mine ? 'wrong' : 'fade') + '" disabled data-l="' + l + '"><span class="l">' + l + '</span><span class="x">' + esc(o) + '</span></button>'; }).join('') + '</div>';
   var wl = ls.filter(function(l){ return l !== q.answer && why[l]; });
   return banner + opts + '<div class="card explain">' + (q.explain ? '<p style="margin-top:0">' + esc(q.explain) + '</p>' : '<p class="muted" style="margin-top:0">No explanation in this set.</p>') + fig(q.explainImage, q.explainCaption) +
-    (wl.length ? '<h3>Why not the others</h3><ul class="why">' + wl.map(function(l){ return '<li' + (l === mine ? ' class="mine"' : '') + '><b>' + l + '</b>' + esc(why[l]) + '</li>'; }).join('') + '</ul>' : '') +
+    (wl.length ? '<h3>Why not the others</h3><ul class="why">' + wl.map(function(l){ return '<li' + (l === mine ? ' class="mine"' : '') + '><b>' + l + '</b>' + esc(why[l]) + fig(whyPicOf(q, l), whyCapOf(q, l)) + '</li>'; }).join('') + '</ul>' : '') +
     (q.objective ? '<p class="obj"><b>Take-home:</b> ' + esc(q.objective) + '</p>' : '') + '</div>';
 }
 function statusOf(rec){
