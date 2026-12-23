@@ -30,6 +30,7 @@ async function answer(s, l) {
   await s.click(`.opt[data-l="${l}"]`);
   await s.click('button[data-sure="1"]');
 }
+async function finish(s) { await s.waitForSelector('.cells'); await s.click('#finBtn'); await s.waitForSelector('#finWarn'); await s.click('#finBtn'); await s.waitForSelector('text=Finished ✓'); }
 async function phone(browser, url, tag) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const s = await ctx.newPage();
@@ -95,7 +96,9 @@ const num = async (P, sel) => (await P.textContent(sel)).trim();
   log('Finishing');
   await answer(T[0], 'F'); await waitHead(T[0], 'Exam · Case 3 of 3');
   await answer(T[0], 'B');
-  await T[0].waitForSelector('text=Finished ✓');
+  await T[0].waitForSelector('.cells');
+  assert((await head(T[0])) === 'Exam · All cases' && (await T[0].textContent('#ovN')) === '3 of 3' && (await num(P, '#rdone')) === '0', 'after the last case: All cases; the student is not counted as finished yet');
+  await finish(T[0]);
   assert((await T[0].textContent('#app')).includes('The answers and your score come when your teacher ends the exam') && !(await T[0].$('.score')), 'finished: no score until the end');
   await A.waitForFunction(() => document.getElementById('rdone').textContent === '1', null, { timeout: 8000 });
   assert(true, 'the projector counts the student who finished');
@@ -131,7 +134,7 @@ const num = async (P, sel) => (await P.textContent(sel)).trim();
     assert(!(await T[0].$('.banner.good, .banner.bad, .explain')), `Exam: case ${i} is saved with no answer shown, and the next one follows`);
   }
   assert(new Set(seen).size === 3, 'the phone went through all three cases, each once');
-  await T[0].waitForSelector('text=Finished ✓');
+  await finish(T[0]);
   assert((await T[0].textContent('#app')).includes('The answers and your score come when your teacher ends the exam') && !(await T[0].$('.score')), 'Exam: finished, no score yet');
   await waitHead(T[1], 'Exam · Case 1 of 3');
   await answer(T[1], 'A');

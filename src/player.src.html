@@ -736,7 +736,7 @@ function setupConn(conn){
       sid = msg.sid;
       var prev = conns[sid];
       if (prev && prev.conn !== conn) { try { prev.conn.close(); } catch(e){} }
-      var rec = conns[sid] = { conn: conn, last: Date.now(), sent: {}, nonce: msg.nonce, seq: 0, queue: Promise.resolve() };
+      var rec = conns[sid] = { conn: conn, last: Date.now(), sent: {}, nonce: msg.nonce, seq: 0, nav: msg.nav === 1, queue: Promise.resolve() };
       // Prove we are the real presenter: sign the phone's random challenge with the session key.
       rec.queue = rec.queue.then(function(){ return signText('livequiz-auth|' + S.code + '|' + msg.nonce); })
         .then(function(sig){ if (conn.open) conn.send({ t:'auth', pub: PUB, sig: sig }); }).catch(function(){});
@@ -749,6 +749,9 @@ function setupConn(conn){
     if (msg.t === 'hb') { try { conn.send({ t:'pong' }); } catch(e){} return; }
     if (msg.t === 'answer') { if (S.phase === 'run') runAnswer(sid, msg); else onAnswer(sid, msg); }
     else if (msg.t === 'rev') onRev(sid, msg);
+    else if (msg.t === 'go') goTo(sid, msg);
+    else if (msg.t === 'flag') setFlag(sid, msg);
+    else if (msg.t === 'finish') finishSeat(sid);
   });
   conn.on('close', function(){ if (sid && conns[sid] && conns[sid].conn === conn) { delete conns[sid]; refreshCounts(); } });
   conn.on('error', function(){});
@@ -868,7 +871,9 @@ function leaveToLibrary(){ store.del(SESSION_KEY); try { if (peer) peer.destroy(
 /* ---------- self-paced: every phone moves through the cases on its own; the room's screen shows only progress ----------
    Each student has a seat: their order of the cases (the same for everyone, or shuffled) and how far they are.
    A phone is sent only the case its student is on. Self-paced is always an exam (Practice runs together): an answer
-   is saved and the next case follows at once; the answers come when the teacher ends the exam.
+   is saved and the next case follows at once. Students can skip, flag, go back and change an answer (goTo, setFlag)
+   until they tap Finish exam (seat.fin). A phone page from before v24 does not say `nav` in its hello: it only moves
+   forward and has finished after its last case; the answers come when the teacher ends the exam.
    One total time for the whole set (or none); when it is up, no more answers are taken. */
 function isSelf(){ return !!S && S.pace === 'self'; }
 function shuffled(a){ a = a.slice(); var r = new Uint32Array(a.length || 1); crypto.getRandomValues(r); for (var i = a.length - 1; i > 0; i--) { var j = r[i] % (i + 1), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
@@ -884,19 +889,38 @@ function seatOf(sid){                               // a student's seat; a stude
   if (!S.seats) S.seats = {};
   var st = S.seats[sid];
   if ((!st || !st.order) && S.phase === 'run' && !S.timeUp) { st = S.seats[sid] = { order: S.shuffle ? shuffled(S.played) : S.played.slice(), i: 0 }; save(); }
+  if (st && st.order && !st.nav && conns[sid] && conns[sid].nav) { if (st.i >= st.order.length) st.fin = 1; st.nav = 1; save(); }
   return st && st.order ? st : null;
 }
+function seatDone(st){ return !!st && !!st.order && (st.nav ? !!st.fin : st.i >= st.order.length); }
+function navOf(sid, seat){                          // one digit per case, in this student's order: 1 answered + 2 flagged
+  return seat.order.map(function(qi){ return (peekBucket(qi, 1)[sid] ? 1 : 0) + (seat.flags && seat.flags[qi] ? 2 : 0); }).join('');
+}
+function navSeat(sid){ var seat = S && S.phase === 'run' && !S.timeUp ? seatOf(sid) : null; return seat && seat.nav && !seat.fin ? seat : null; }
+function goTo(sid, m){                              // to the case at position i; i = the number of cases: the All cases screen
+  var seat = navSeat(sid);
+  if (seat && typeof m.i === 'number' && Math.floor(m.i) === m.i && m.i >= 0 && m.i <= seat.order.length) { seat.i = m.i; save(); }
+  send(sid);
+}
+function setFlag(sid, m){
+  var seat = navSeat(sid);
+  if (seat && seatCase(seat) >= 0 && m.qi === seatCase(seat)) { if (!seat.flags) seat.flags = {}; if (m.on === true) seat.flags[m.qi] = 1; else delete seat.flags[m.qi]; save(); }
+  send(sid);
+}
+function finishSeat(sid){ var seat = navSeat(sid); if (seat) { seat.fin = 1; seat.i = seat.order.length; save(); } send(sid); refreshCounts(); }
 function seatCase(st){ return st && st.order && st.i < st.order.length ? st.order[st.i] : -1; }
 function runStateFor(sid, st){
   var seat = seatOf(sid), qi = seatCase(seat);
   st.pace = 'self'; st.count = S.played.length;
   if (S.deadline) st.remaining = Math.max(0, Math.round((S.deadline - Date.now()) / 1000));
-  if (qi < 0 || S.timeUp) {
+  if (seatDone(seat) || !seat || S.timeUp) {
     var answered = 0;
     S.played.forEach(function(q){ if (peekBucket(q, 1)[sid]) answered++; });
-    st.phase = 'done'; st.done = { answered: answered, timeUp: !!S.timeUp, finished: !!seat && qi < 0 };
+    st.phase = 'done'; st.done = { answered: answered, timeUp: !!S.timeUp, finished: seatDone(seat) };
     return st;
   }
+  if (seat.nav) st.nav = navOf(sid, seat);
+  if (qi < 0) { st.phase = 'overview'; st.qi = -1; return st; }
   var q = QUESTIONS[qi], mine = peekBucket(qi, 1)[sid] || null;
   st.qi = qi; st.pos = seat.i + 1; st.q = caseOf(q); st.mine = mine; st.phase = 'vote';
   return st;
@@ -905,7 +929,7 @@ function runAnswer(sid, m){
   var seat = seatOf(sid), qi = seatCase(seat);
   if (!seat || S.timeUp || qi < 0 || m.qi !== qi || m.round !== 1 || LQ(qi).indexOf(m.c) < 0) { send(sid); return; }
   var b = bucket(qi, 1);
-  if (!b[sid]) { b[sid] = { c: m.c, sure: settings.confidence ? m.sure !== false : null }; seat.i++; save(); }
+  if (!b[sid] || seat.nav) { b[sid] = { c: m.c, sure: settings.confidence ? m.sure !== false : null }; seat.i++; save(); }
   send(sid); refreshCounts();
 }
 function revOf(sid){ var r = S.seats && S.seats[sid] && S.seats[sid].rev; return typeof r === 'number' && S.played.indexOf(r) >= 0 ? r : -1; }
@@ -927,7 +951,7 @@ function runSummary(full){                          // full: the laptop while th
   Object.keys(seats).forEach(function(sid){
     var st = seats[sid]; if (!st.order) return;
     var a = 0; S.played.forEach(function(qi){ if (peekBucket(qi, 1)[sid]) a++; });
-    students++; answered += a; if (a >= n || seatCase(st) < 0) done++; bars.push(n ? a / n : 0);
+    students++; answered += a; if (seatDone(st)) done++; bars.push(n ? a / n : 0);
   });
   bars.sort(function(x, y){ return y - x; });
   var cases = (!isExam() || full) ? S.played.map(function(qi){
@@ -1225,7 +1249,7 @@ function renderSetup(focusKey){
       '<span class="shint">'+(exam ? 'No answers until the end.' : 'Results, then the answer, after each case.')+'</span></div>'+
     (exam ? '<div class="exonly">'+
       '<div class="sfield"><span class="slabel">Pace</span>'+seg('pace', 'Pace', [['together','Together','paceTogether'],['self','Self-paced','paceSelf']], self ? 'self' : 'together')+
-        '<span class="shint">'+(self ? 'Each student at their own speed.' : 'You move the class case by case.')+'</span></div>'+
+        '<span class="shint">'+(self ? 'Own speed; students can go back and change answers.' : 'You move the class case by case.')+'</span></div>'+
       (self ? '<div class="sfield"><span class="slabel">Order of the cases</span>'+seg('order', 'Order of the cases', [['set','As in the set','orderSet'],['shuffle','Shuffled','orderShuffle']], shuf ? 'shuffle' : 'set')+
         '<span class="shint">'+(shuf ? 'A different order on each phone.' : 'The same order on every phone.')+'</span></div>' : '')+
       '</div>' : '')+

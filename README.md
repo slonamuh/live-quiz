@@ -46,10 +46,10 @@ Choose the mode in the lobby, before you start:
 
 Practice always runs together. For an **Exam**, the lobby also asks for the pace:
 - **Together** (the default): you move the class case by case, as above.
-- **Self-paced**: after **Start quiz** each phone gets the first case; the student answers and the next case comes at once, without waiting for anyone. Answers are saved without being shown. The screen shows no cases, only progress: how many students finished, the overall completion, the time left, one anonymous bar per student, and a small QR code for latecomers. With the projector window open, your laptop also sees % correct per case and the answer key. The answers and scores come when you press **End exam**.
+- **Self-paced**: after **Start quiz** each phone gets the first case; the student answers and the next case comes at once, without waiting for anyone. Students can go back and change their answers until they finish. Answers are saved without being shown. The screen shows no cases, only progress: how many students finished, the overall completion, the time left, one anonymous bar per student, and a small QR code for latecomers. With the projector window open, your laptop also sees % correct per case and the answer key. The answers and scores come when you press **End exam**.
 - **Order of the cases** (self-paced only): **As in the set**, or **Shuffled**: a different order on each phone, which makes copying from a neighbour's phone harder.
 - **Total time** replaces *Time per case*: one time for the whole set (60–120 s per case, shown in minutes), or no limit. When it runs out no more answers are taken; **+5 min** (or the + key) opens it again where each student was.
-- Students go forward only, one case at a time.
+- **Moving around**: students can skip a case (**Next ›**), go **‹ Back**, change a saved answer and **Flag** a case to look at again. **All cases** shows which ones are answered and flagged. After the last case a student checks this list and taps **Finish exam**; after that nothing can be changed. Students who forget to tap it lose nothing: their saved answers count when you end the exam or the time runs out.
 - At the end every phone shows its score and the list of cases; tapping a case opens its answer and explanation (this works after a *Together* session too).
 
 ### Two screens: presenter view on the laptop, questions on the projector
