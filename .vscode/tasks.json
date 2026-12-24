@@ -5,7 +5,7 @@
     {
       "label": "Set up (first time)",
       "type": "shell",
-      "command": "npm install && npx playwright install chromium && (python3 -c 'import PIL' 2>/dev/null || python3 -m pip install --user pillow)",
+      "command": "npm install && npx playwright install chromium webkit && (python3 -c 'import PIL' 2>/dev/null || python3 -m pip install --user pillow)",
       "problemMatcher": []
     },
     {
