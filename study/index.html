@@ -475,7 +475,7 @@ function two(n){ return (n < 10 ? '0' : '') + n; }
 function timeText(ms, up){ var s = up ? Math.ceil(ms / 1000) : Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + two(m) : m) + ':' + two(s % 60); }
 function drawClock(){                                  // also switches the NBME screen on and off
   var p = cur && !cur.re && cur.view === 'case' ? progOf(cur.rec) : null, on = isNbme(p) && !p.done, el = document.getElementById('nbTime');
-  document.body.classList.toggle('nb', on); if (!on) document.getElementById('nbPanel').innerHTML = '';
+  document.body.classList.toggle('nb', on); if (!on) { document.getElementById('nbPanel').innerHTML = ''; setFull(false); }
   if (!on || !el) return;
   if (!timed(p)) { el.innerHTML = '<span>Block Time Remaining: </span><span>untimed</span>'; return; }
   el.innerHTML = '<span>Block Time Remaining: </span><span id="clock">' + timeText(leftOf(p), true) + '</span>';
@@ -719,7 +719,20 @@ function showCase(){
 }
 /* ---------- Exam, NBME style: the screen ---------- */
 var LOOK = 'livequiz-study-nbme-look', nbOpen = '', listOpen = false;      // nbOpen: the panel on the screen: notes, calc, set or end
-function look(){ var l = store.get(LOOK) || {}; return { size: +l.size || 1, strike: l.strike !== false }; }
+function look(){ var l = store.get(LOOK) || {}; return { size: +l.size || 1, strike: l.strike !== false, full: l.full === true }; }
+/* Full screen: only while the exam screen is open. The choice is remembered, so the next Start or Continue opens it again
+   (a browser allows it only right after a click). Leaving it with Esc counts as switching it off. iPhones do not offer it. */
+function fullOk(){ return !!(document.fullscreenEnabled && document.documentElement.requestFullscreen); }
+function setFull(on){
+  if (!fullOk() || on === !!document.fullscreenElement) return;
+  var r = on ? document.documentElement.requestFullscreen() : document.exitFullscreen(); if (r && r.catch) r.catch(function(){});
+}
+function keepFull(on){ var l = look(); l.full = on; store.set(LOOK, l); }
+function drawFull(){ var b = document.getElementById('nbFull'); if (b) { var on = !!document.fullscreenElement; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.title = on ? 'Leave full screen (Esc)' : 'Full screen'; } }
+document.addEventListener('fullscreenchange', function(){
+  if (document.body.classList.contains('nb')) keepFull(!!document.fullscreenElement);
+  drawFull();
+});
 function applyLook(){ var l = look(); document.body.style.setProperty('--nbs', l.size); document.body.classList.toggle('nostrike', !l.strike); }
 var ICON = (function(){
   function svg(inner, c){ return '<svg viewBox="0 0 24 24" aria-hidden="true"' + (c ? ' class="' + c + '"' : '') + '>' + inner + '</svg>'; }
@@ -730,6 +743,7 @@ var ICON = (function(){
     lab: tile('<path d="M10 5h4M11 5v5l-4 7.5A1 1 0 0 0 8 19h8a1 1 0 0 0 1-1.5L13 10V5"/><path d="M9 15h6"/>'),
     note: tile('<path d="M6 18l1-4 8.5-8.5 3 3L10 17z"/>'),
     calc: tile('<rect x="6.5" y="4.5" width="11" height="15" rx="1"/><path d="M9 8h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01"/>'),
+    full: tile('<path d="M9 5H5v4M15 5h4v4M9 19H5v-4M15 19h4v-4"/>'),
     set: tile('<path d="M5 8h14M5 12h14M5 16h14"/><path d="M9 6.5v3M15 10.5v3M8 14.5v3"/>'),
     pause: svg('<circle cx="12" cy="12" r="11" fill="#fff"/><path d="M9.5 8v8M14.5 8v8" stroke="#111" stroke-width="2.5" stroke-linecap="round"/>'),
     end: svg('<path d="M8 1.5h8L22.5 8v8L16 22.5H8L1.5 16V8z" fill="#d3261b" stroke="#fff" stroke-width="1.5"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>'),
@@ -747,12 +761,12 @@ function nbDraw(q, p, n){
     '<nav class="nblist" id="rail" aria-label="Question status"></nav>' +
     '<div class="nbbar t"><button type="button" class="nbinfo" data-do="list" id="nbInfo"><span>Item: ' + at + ' of ' + n + '</span><span>Block: 1 of 1</span></button>' +
       '<div class="grp">' + tool('prevBtn', 'back', ICON.prev, 'Previous', at === 1) + '<span class="nbpos">' + at + ' / ' + n + '</span>' + tool('skipBtn', 'skip', ICON.next, 'Next', at === n) + '</div>' +
-      '<div class="grp tools">' + tool('nbLab', 'nblab', ICON.lab, 'Lab Values') + tool('nbNotes', 'nbnotes', ICON.note, 'Notes') + tool('nbCalc', 'nbcalc', ICON.calc, 'Calculator') + tool('nbSet', 'nbset', ICON.set, 'Settings') + '</div></div>' +
+      '<div class="grp tools">' + tool('nbLab', 'nblab', ICON.lab, 'Lab Values') + tool('nbNotes', 'nbnotes', ICON.note, 'Notes') + tool('nbCalc', 'nbcalc', ICON.calc, 'Calculator') + (fullOk() ? tool('nbFull', 'nbfull', ICON.full, 'Full Screen') : '') + tool('nbSet', 'nbset', ICON.set, 'Settings') + '</div></div>' +
     '<div class="nbmain" id="nbMain"><label class="nbmark"><input type="checkbox" id="nbMark">' + ICON.flag + 'Mark Question</label>' +
       '<div class="nbcase' + (pic ? ' pic' : '') + '">' + pic + '<div><div class="stem" id="nbText">' + stem + '</div><div id="nbArea">' + nbArea(q, p) + '</div></div></div></div>' +
     '<div class="nbbar b"><div class="nbtime" id="nbTime" role="timer"></div>' + tool('nbPause', 'nbpause', ICON.pause, 'Pause') + tool('nbEnd', 'nbend', ICON.end, 'End Block') + '</div>';
   setDock(''); setHead('Case ' + at + ' of ' + n, true);
-  drawMarks(p); nbStatus(); nbPanel();
+  drawMarks(p); nbStatus(); nbPanel(); drawFull();
   var now = document.querySelector('#rail .now'), rail = now.parentNode; rail.scrollTop = now.offsetTop - rail.clientHeight / 2;
   var bars = document.querySelectorAll('.nbbar'); document.body.style.setProperty('--nbt', bars[0].offsetHeight + 'px'); document.body.style.setProperty('--nbb', bars[1].offsetHeight + 'px');
 }
@@ -968,6 +982,11 @@ function showReview(i){
 /* ---------- input ---------- */
 function act(a){
   if (!cur) return;
+  var was = document.body.classList.contains('nb');
+  act1(a);
+  if (!was && document.body.classList.contains('nb') && look().full) setFull(true);
+}
+function act1(a){
   if (a === 'start') startRun();
   else if (a === 'continue') showCase();
   else if (a === 'restart') { if (armed === 'restart') { armed = ''; startRun(); } else { armed = 'restart'; var b = document.getElementById('restartBtn'); if (b) b.textContent = 'Tap again to start over'; } }
@@ -990,6 +1009,7 @@ function act(a){
   else if (a === 'nbnotes') nbToggle('notes');
   else if (a === 'nbcalc') nbToggle('calc');
   else if (a === 'nbset') nbToggle('set');
+  else if (a === 'nbfull') setFull(!document.fullscreenElement);
   else if (a === 'nbclose') { nbOpen = ''; nbPanel(); }
   else if (a === 'nbdelnote') { saveNote(''); nbOpen = ''; nbPanel(); }
   else if (a === 'nbstrike') { var lk = look(); lk.strike = !lk.strike; store.set(LOOK, lk); applyLook(); nbPanel(); }
