@@ -1,4 +1,4 @@
-// Self-study: an Exam in NBME style (clock, crossing out, saving on tap, case numbers at the side).
+// Self-study: an Exam in NBME style (the exam screen: clock, item list, mark, strikeout, highlight, notes, calculator, End Block).
 //
 //   npm test        (or: node tests/studynbme.js; screenshots go to tests/output/)
 const { chromium } = require('playwright');
@@ -31,76 +31,96 @@ const waitHead = (p, s) => p.waitForFunction(t => document.getElementById('ht').
     await S.setInputFiles('#file', path.join(FIX, 'pictures.quiz.json'));                // answers C, F, B
     await S.waitForSelector('#goBtn'); return S;
   };
-  const S = await open({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true });
-  const clock = async p => { const [m, s] = (await p.textContent('#clock')).split(':').map(Number); return m * 60 + s; };
-  const saved = p => p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('livequiz-study-progress-v1')))[0]);
+  const secs = p => p.$eval('#clock', c => { const [m, s] = c.textContent.split(':').map(Number); return m * 60 + s; });
+  const KEY = 'livequiz-study-progress-v1';
+  const saved = p => p.evaluate(k => Object.values(JSON.parse(localStorage.getItem(k))).sort((a, b) => b.startedAt - a.startedAt)[0], KEY);
+  const item = (p, n, of = 3) => p.waitForFunction(t => (document.getElementById('nbInfo') || {}).innerText?.replace(/\s+/g, ' ').startsWith(t), `Item: ${n} of ${of}`, { timeout: 8000 });
+  const list = p => p.$$eval('#rail button', bs => bs.map(b => (b.classList.contains('an') ? 'a' : '-') + (b.classList.contains('now') ? 'n' : '') + (b.querySelector('.fl') ? 'f' : '') + (b.title ? 'p' : '')).join(' '));
+  // every button of the two bars is inside the window and none lies on another one
+  const tidy = p => p.evaluate(() => { const r = [...document.querySelectorAll('.nbbar button, .nbtime')].filter(e => e.offsetParent).map(e => e.getBoundingClientRect());
+    return document.documentElement.scrollWidth <= innerWidth && document.getElementById('nbMain').scrollWidth <= document.getElementById('nbMain').clientWidth && r.every((a, i) => a.left >= 0 && a.right <= innerWidth && r.every((b, j) => i === j || a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1)); });
+  const begin = async p => { await p.check('#modeExam'); await p.check('#nbme'); await p.click('#goBtn'); };
 
   log('The option');
-  assert(!(await S.isVisible('#nbmeRow')), 'Practice has no NBME style');
-  await S.check('#modeExam');
-  assert(await S.isVisible('#nbmeRow') && !(await S.isChecked('#nbme')) && (await S.textContent('#nbmeRow')).includes('4:30 for this set'), 'Exam offers it, off at first, with the time for this set');
-  await S.check('#nbme'); await S.screenshot({ path: `${OUT}/60-nbme-option.png`, fullPage: true });
-  await S.click('#goBtn'); await waitHead(S, 'Case 1 of 3');
+  const D = await open({ viewport: { width: 1280, height: 720 } });
+  assert(!(await D.isVisible('#nbmeRow')), 'Practice has no NBME style');
+  await D.check('#modeExam');
+  assert(await D.isVisible('#nbmeRow') && !(await D.isChecked('#nbme')) && (await D.textContent('#nbmeRow')).includes('4:30 for this set'), 'Exam offers it, off at first, with the time for this set');
+  await begin(D); await item(D, 1);
 
-  log('On a phone');
-  assert(await S.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.getElementById('ht').scrollWidth <= document.getElementById('ht').clientWidth && [...document.querySelectorAll('.navrow button')].every(b => b.scrollWidth <= b.clientWidth + 1)), 'title, clock, Labs and the buttons fit a small phone');
-  assert(!(await S.$('#submitBtn')) && !(await S.isVisible('#rail')), 'nothing to submit; no case numbers at the side on a phone');
-  await S.click('[data-cross="A"]'); await S.click('[data-cross="B"]'); await S.click('[data-cross="B"]');
-  assert((await S.$$eval('.optrow.out .opt', os => os.map(o => o.dataset.l).join())) === 'A' && !(await S.$('.opt.sel')), '✕ crosses an option out, and back; it does not choose it');
-  await S.click('#opts [data-pick="D"]'); await S.click('#flagBtn'); await S.screenshot({ path: `${OUT}/61-nbme-phone.png` });
-  await S.click('#skipBtn'); await waitHead(S, 'Case 2 of 3');
-  assert((await saved(S)).answers[0] === 'D', 'an answer is saved when it is tapped, without a warning on Next');
-  await S.click('#prevBtn'); await waitHead(S, 'Case 1 of 3');
-  assert(!!(await S.$('.opt.sel[data-l="D"]')) && !!(await S.$('.optrow.out [data-l="A"]')) && !(await S.$('#verdict')), 'Back shows the answer and the crossed-out option, not whether it is right');
-  await S.click('[data-cross="D"]');
-  assert(!(await S.$('.opt.sel')) && !(await saved(S)).answers[0], 'crossing out the answer takes it away');
-  await S.click('#opts [data-pick="A"]'); assert(!(await S.$('.optrow.out [data-l="A"]')) && (await saved(S)).answers[0] === 'A', 'choosing a crossed-out option brings it back');
-  await S.click('#opts [data-pick="C"]');
+  log('The exam screen on a laptop');
+  assert(!(await D.isVisible('header')) && !(await D.isVisible('#dock')) && await tidy(D), 'the exam has its own screen; nothing overlaps');
+  assert((await list(D)) === '-n - -' && await D.$eval('#prevBtn', b => b.disabled), 'the list shows every item; a dot means not answered');
+  await D.click('[data-cross="A"]'); await D.click('[data-cross="B"]'); await D.click('[data-cross="B"]'); await D.click('#opts [data-pick="D"]', { button: 'right' });
+  assert((await D.$$eval('.optrow.out .opt', os => os.map(o => o.dataset.l).join())) === 'A,D' && !(await D.$('.opt.sel')), '“ab” or a right click strikes an option out; it does not choose it');
+  await D.click('#opts [data-pick="D"]');
+  assert(!(await D.$('.optrow.out [data-l="D"]')) && await D.isDisabled('[data-cross="D"]') && (await saved(D)).answers[0] === 'D', 'choosing an option saves it at once, and takes its strikeout away');
+  await D.click('.nbmark'); assert((await list(D)) === 'anf - -', 'Mark Question puts a flag in the list; the dot is gone after an answer');
+  const drag = async (a, b) => { const r = await D.evaluate(([a, b]) => { const t = document.createTreeWalker(document.getElementById('nbText'), NodeFilter.SHOW_TEXT).nextNode(), g = document.createRange(); g.setStart(t, a); g.setEnd(t, b); const q = g.getBoundingClientRect(); return [q.left, q.right, q.top + q.height / 2]; }, [a, b]); await D.mouse.move(r[0], r[2]); await D.mouse.down(); await D.mouse.move(r[1], r[2], { steps: 6 }); await D.mouse.up(); };
+  await drag(5, 13); const marks = () => D.$$eval('#nbText mark', ms => ms.map(m => m.textContent).join('|'));
+  assert((await marks()) === 'case one', 'dragging over the text highlights it');
+  const text = await D.textContent('#nbText');
+  await D.click('#nbNotes'); await D.fill('#nbNote', 'Think <b>again</b>'); await D.click('#nbPanel .row [data-do="nbclose"]');
+  assert((await list(D)) === 'anfp - -' && (await D.getAttribute('#rail button', 'title')) === 'Think <b>again</b>', 'a note is kept as plain text, and shown in the list');
+  await D.click('#nbCalc'); const calc = async ks => { for (const k of ks.split(' ')) await D.click(`[data-key="${k}"]`); return D.textContent('#calcOut'); };
+  assert((await calc('C 1 2 × 1 . 5 + 2 =')) === '20' && (await calc('C 0 . 1 + 0 . 2 =')) === '0.3' && (await calc('C 9 √ M+ C 5 − MR =')) === '2' && (await calc('C 4 ÷ 0 =')) === 'Error' && (await calc('C 7')) === '7', 'the calculator counts correctly');
+  await D.click('#nbLab'); await D.waitForSelector('#lab'); assert(await D.isVisible('#labQ') && await D.isVisible('#nbText') && await D.isVisible('#nbTime') && (await calc('C 6 × 7 =')) === '42', 'the lab values open beside the case, and the calculator beside them');
+  await D.screenshot({ path: `${OUT}/62-nbme-laptop.png` }); await D.click('#nbLab');
+  await D.waitForFunction(() => document.getElementById('lab').hidden && !(history.state && history.state.lab)); await D.click('#nbCalc');
+  await D.click('#skipBtn'); await item(D, 2); await D.click('#rail button >> nth=0'); await item(D, 1);
+  assert((await marks()) === 'case one' && await D.isChecked('#nbMark') && !!(await D.$('.optrow.out [data-l="A"]')) && !!(await D.$('.opt.sel[data-l="D"]')) && !(await D.$('#verdict')) && (await D.textContent('#nbText')) === text, 'coming back to an item shows everything as it was, not whether it is right');
+  await D.click('#nbText mark'); assert((await marks()) === '', 'a click on a highlight removes it');
+  await D.click('#nbSet'); await D.click('[data-size="1.45"]'); await D.click('#nbStrike');
+  assert(!(await D.isVisible('.cross')) && await D.$eval('#nbMain', m => parseFloat(getComputedStyle(m).fontSize) > 22) && await tidy(D), 'Settings: larger text, and the strikeout buttons can be hidden');
+  await D.click('[data-size="1"]'); await D.click('#nbStrike'); await D.keyboard.press('Escape');
 
   log('The clock');
-  const t1 = await clock(S); await S.waitForFunction(t => { const [m, s] = document.getElementById('clock').textContent.split(':').map(Number); return m * 60 + s <= t - 2; }, t1, { timeout: 6000 });
-  assert(t1 <= 270 && t1 > 200, 'the clock counts down from 4:30');
-  await S.click('#homeBtn'); await S.waitForSelector('#mine .setrow'); const u1 = (await saved(S)).used; await S.waitForTimeout(2300);
-  assert((await saved(S)).used === u1 && !(await S.isVisible('#clock')), 'it stops while the exam is not on the screen');
-  assert((await S.textContent('#mine')).includes('Exam · NBME style'), 'the list of sets names the style');
-  await S.reload(); await S.click('#mine .setrow'); await S.waitForSelector('#inprog');
-  assert(/4:\d\d left/.test(await S.textContent('#inprog')) && await S.isChecked('#nbme'), 'after closing the page: the time left, and the choice is remembered');
-  await S.click('#goBtn'); await waitHead(S, 'Case 1 of 3'); await S.click('#allBtn'); await S.waitForSelector('.cells');
-  const u2 = (await saved(S)).used; await S.waitForFunction(u => Object.values(JSON.parse(localStorage.getItem('livequiz-study-progress-v1')))[0].used > u, u2, { timeout: 4000 });
-  assert(await S.isVisible('#clock'), 'it also runs on All cases');
-  await S.click('.cell >> nth=1'); await waitHead(S, 'Case 2 of 3'); await S.click('#labBtn');
+  const t1 = await secs(D); await D.waitForFunction(t => { const [m, s] = document.getElementById('clock').textContent.split(':').map(Number); return m * 60 + s <= t - 2; }, t1, { timeout: 6000 });
+  assert(t1 <= 270 && t1 > 200, 'the block time counts down from 4:30');
+  await D.click('#nbPause'); await D.waitForSelector('#inprog'); const u1 = (await saved(D)).used; await D.waitForTimeout(2300);
+  assert((await saved(D)).used === u1 && await D.isVisible('header') && /Exam · NBME style · 4:\d\d left/.test(await D.textContent('#inprog')), 'Pause leaves the exam and stops the clock');
+  await D.reload(); await D.click('#mine .setrow'); await D.waitForSelector('#inprog'); assert(await D.isChecked('#nbme'), 'the choice is remembered'); await D.click('#goBtn'); await item(D, 1);
+
+  log('End Block');
+  await D.keyboard.press('c'); await D.keyboard.press('ArrowRight'); await item(D, 2); await D.keyboard.press('f'); await D.click('#nbGo'); await item(D, 3);
+  assert((await D.textContent('#nbGo')) === 'End Block' && await D.isDisabled('#skipBtn'), 'after the last item comes End Block');
+  await D.click('#nbGo'); assert(/1 item not answered\. 1 item marked\./.test(await D.textContent('#endBox')), 'End Block says what is not answered and what is marked');
+  await D.screenshot({ path: `${OUT}/63-nbme-end.png` });
+  await D.click('#endBox .row [data-do="nbclose"]'); await item(D, 3); await D.keyboard.press('b'); await D.click('#nbEnd'); await D.click('#finBtn'); await D.waitForSelector('#score');
+  assert((await D.textContent('#score')) === '3 / 3' && /Time used: 0:\d\d of 4:30/.test(await D.textContent('#timeUsed')) && await D.isVisible('header') && (await D.$$('.resrow .fl')).length === 1, 'then the usual results, with the time used and the marked item');
+
+  log('On a phone');
+  const S = await open({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true, colorScheme: 'dark' });
+  await S.check('#modeExam'); await S.check('#nbme'); await S.screenshot({ path: `${OUT}/60-nbme-option.png`, fullPage: true }); await S.click('#goBtn'); await item(S, 1);
+  assert(await tidy(S) && !(await S.isVisible('#rail')), 'all buttons fit a small phone and nothing overlaps');
+  assert(await S.evaluate(() => getComputedStyle(document.getElementById('app')).backgroundColor === 'rgb(255, 255, 255)' && getComputedStyle(document.querySelector('.opt')).color === 'rgb(0, 0, 0)'), 'the exam is light also on a phone in dark mode');
+  await S.click('#opts [data-pick="C"]'); await S.click('[data-cross="A"]'); await S.screenshot({ path: `${OUT}/61-nbme-phone.png` });
+  await S.click('#nbInfo'); await S.waitForSelector('#rail.open'); await S.click('#rail button >> nth=1'); await item(S, 2);
+  assert(!(await S.isVisible('#rail')), 'a tap on “Item 1 of 3” opens the list; a tap in it opens that item');
+  await S.click('#nbLab'); assert(await S.isVisible('#labQ'), 'the lab values open');
   // almost no time left: the exam must end by itself, also with the lab values open
-  await S.evaluate(() => { const k = 'livequiz-study-progress-v1', a = JSON.parse(localStorage.getItem(k)), p = Object.values(a)[0]; p.used = p.limit - 3500; localStorage.setItem(k, JSON.stringify(a)); });
-  await S.waitForSelector('#clock.low', { timeout: 4000 }); assert(true, 'near the end the clock turns red');
+  await S.evaluate(k => { const a = JSON.parse(localStorage.getItem(k)), p = Object.values(a)[0]; p.used = p.limit - 3500; localStorage.setItem(k, JSON.stringify(a)); }, KEY);
+  await S.waitForSelector('#nbTime.low', { timeout: 4000 }); assert(true, 'near the end the clock turns red');
   await S.waitForSelector('#score', { timeout: 9000 });
-  assert((await S.textContent('#score')) === '1 / 3' && (await S.textContent('#timeUsed')).includes('The time ran out (4:30)') && !(await S.isVisible('#lab')) && !(await S.isVisible('#clock')), 'when the time is up the exam ends by itself and what was answered counts');
-  assert((await S.$$('.mk.none')).length === 2 && (await S.textContent('#missCard')).includes('2 cases'), 'cases without an answer count as ones to practise');
-  await S.click('#retryBtn'); await waitHead(S, 'My mistakes'); assert(!(await S.isVisible('#clock')) && !(await S.$('.cross')) && !!(await S.$('#submitBtn')), 'practising mistakes has no clock');
+  assert((await S.textContent('#score')) === '1 / 3' && (await S.textContent('#timeUsed')).includes('The time ran out (4:30)') && !(await S.isVisible('#lab')) && await S.evaluate(() => !document.body.classList.contains('nb') && document.body.style.overflow === ''), 'when the time is up the exam ends by itself and what was answered counts');
+  assert((await S.$$('.mk.none')).length === 2 && (await S.textContent('#missCard')).includes('2 cases'), 'items without an answer count as ones to practise');
+  await S.click('#retryBtn'); await waitHead(S, 'My mistakes'); assert(!(await S.$('#clock')) && !!(await S.$('#submitBtn')), 'practising mistakes looks as always');
 
-  log('On a laptop');
-  const D = await open({ viewport: { width: 1280, height: 720 } });
-  await D.check('#modeExam'); await D.check('#nbme'); await D.click('#goBtn'); await waitHead(D, 'Case 1 of 3');
-  const rail = () => D.$$eval('#rail button', bs => bs.map(b => (b.classList.contains('an') ? 'a' : '-') + (b.classList.contains('now') ? 'n' : '') + (b.querySelector('i') ? 'f' : '')).join(' '));
-  assert(await D.isVisible('#rail') && (await rail()) === '-n - -', 'the case numbers are at the side');
-  await D.keyboard.press('c'); await D.click('#flagBtn'); assert((await rail()) === 'anf - -', '… and show what is answered and flagged');
-  await D.screenshot({ path: `${OUT}/62-nbme-laptop.png` });
-  await D.keyboard.press('ArrowRight'); await waitHead(D, 'Case 2 of 3'); await D.keyboard.press('f'); await D.click('#rail button >> nth=2'); await waitHead(D, 'Case 3 of 3');
-  await D.keyboard.press('b'); await D.mouse.click(5, 300); await D.keyboard.press('Enter'); await D.waitForSelector('.cells');
-  assert((await D.$$('.cell.an')).length === 3, 'letters, arrows and Enter work; after the last case: All cases');
-  await D.click('#finBtn'); await D.waitForSelector('#finWarn'); await D.click('#finBtn'); await D.waitForSelector('#score');
-  assert((await D.textContent('#score')) === '3 / 3' && /Time used: 0:\d\d of 4:30/.test(await D.textContent('#timeUsed')), 'the results show the score and the time used');
-  await D.click('#againBtn'); await D.uncheck('#nbme'); await D.click('#goBtn'); await waitHead(D, 'Exam · Case 1');
-  assert(!(await D.isVisible('#clock')) && !(await D.$('.cross')) && !!(await D.$('#submitBtn')), 'without the option an Exam is as before');
+  log('A run started with the first NBME style (24 December), left on All cases');
+  await S.evaluate(k => { const a = JSON.parse(localStorage.getItem(k)), id = Object.keys(a)[0]; a[id] = { ver: a[id].ver, startedAt: Date.now(), mode: 'exam', i: 3, answers: { 0: 'C', 1: 'A' }, out: { 1: { B: 1 } }, done: false, miss: null, limit: 270000, used: 9000 }; localStorage.setItem(k, JSON.stringify(a)); }, KEY);
+  await S.goto(BASE + '/study/'); await S.click('#mine .setrow'); await S.click('#goBtn'); await item(S, 3); assert((await list(S)) === 'a a -n', 'it goes on in the new screen');
 
-  log('A long set');
-  const big = { format: 'live-quiz', version: 1, id: 'big', title: 'Long set', questions: Array.from({ length: 40 }, (_, i) => ({ stem: `Long case ${i + 1}.`, lead: 'Which one?', options: ['One', 'Two', 'Three'], answer: 'A', explain: 'Because.' })) };
+  log('A long set, and an Exam without the option');
+  const big = { format: 'live-quiz', version: 1, id: 'big', title: 'Long set', questions: Array.from({ length: 40 }, (_, i) => ({ stem: `Long case ${i + 1}. ` + 'The patient has had a cough for two weeks. '.repeat(i === 34 ? 60 : 1), lead: 'Which one?', options: ['One', 'Two', 'Three'], answer: 'A', explain: 'Because.' })) };
   await D.click('#homeBtn'); await D.setInputFiles('#file', { name: 'big.quiz.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(big)) });
-  await D.waitForSelector('text=40 cases · from a file'); await D.check('#nbme'); await D.click('#goBtn'); await waitHead(D, 'Case 1 of 40');
+  await D.waitForSelector('text=40 cases · from a file'); await begin(D); await item(D, 1, 40);
   assert(/^(1:00:00|59:5\d)$/.test(await D.textContent('#clock')), '40 cases have one hour');
-  await D.click('#allBtn'); await D.click('.cell >> nth=34'); await waitHead(D, 'Case 35 of 40');
-  const seen = () => D.evaluate(() => { const r = document.getElementById('rail').getBoundingClientRect(), n = document.querySelector('#rail .now').getBoundingClientRect(); return n.top >= r.top && n.bottom <= r.bottom && r.bottom <= document.getElementById('dock').getBoundingClientRect().top; });
-  assert(await seen(), 'the list of numbers scrolls to the open case and ends above the buttons');
-  await D.click('#opts [data-pick="B"]'); assert(await seen(), '… and stays there when an answer is chosen');
+  await D.click('#rail button >> nth=34'); await item(D, 35, 40);
+  const seen = () => D.evaluate(() => { const n = document.querySelector('#rail .now').getBoundingClientRect(); return n.top >= 0 && n.bottom <= innerHeight; });
+  await D.click('#opts [data-pick="B"]'); assert(await seen(), 'the list scrolls to the open item and stays there when an answer is chosen');
+  assert(await D.$eval('#nbMain', m => m.scrollHeight > m.clientHeight && m.scrollTop > 0), 'a long case scrolls between the two bars');
+  await D.click('#nbPause'); await D.click('#homeBtn'); await D.click('#mine .setrow >> nth=1'); await D.check('#modeExam'); await D.uncheck('#nbme'); await D.click('#goBtn'); await waitHead(D, 'Exam · Case 1');
+  assert(!(await D.$('#clock')) && !(await D.$('.cross')) && !!(await D.$('#submitBtn')), 'without the option an Exam is as before');
 
   assert(errors === 0, 'no script errors');
   log('ALL PASSED');
