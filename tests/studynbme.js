@@ -41,6 +41,8 @@ const waitHead = (p, s) => p.waitForFunction(t => document.getElementById('ht').
     return document.documentElement.scrollWidth <= innerWidth && document.getElementById('nbMain').scrollWidth <= document.getElementById('nbMain').clientWidth && r.every((a, i) => a.left >= 0 && a.right <= innerWidth && r.every((b, j) => i === j || a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1)); });
   const begin = async p => { await p.check('#modeExam'); await p.check('#nbme'); await p.click('#goBtn'); };
 
+  const marks2 = p => p.$$eval('#rail button', bs => bs.map(b => b.innerText.replace(/\s+/g, '') + (b.querySelector('.res.ok') ? 'ok' : b.querySelector('.res.no') ? 'no' : '')).join(' '));      // “✗1no 2 3”
+
   log('The option');
   const D = await open({ viewport: { width: 1280, height: 720 } });
   assert(await D.isVisible('#nbmeRow') && !(await D.isChecked('#nbme')) && (await D.textContent('#nbmeRow')).includes('no time limit'), 'Practice offers NBME style, off at first, without a clock');
@@ -96,6 +98,7 @@ const waitHead = (p, s) => p.waitForFunction(t => document.getElementById('ht').
   await D.click('#nbFull'); await full(true);
   await D.keyboard.press('c'); await D.keyboard.press('ArrowRight'); await item(D, 2); await D.keyboard.press('f'); await D.click('#nbGo'); await item(D, 3);
   assert((await D.textContent('#nbGo')) === 'End Block' && await D.isDisabled('#skipBtn'), 'after the last item comes End Block');
+  assert(!(await D.$('.nblist .res')), 'an Exam does not show right or wrong in the list');
   await D.click('#nbGo'); assert(/1 item not answered\. 1 item marked\./.test(await D.textContent('#endBox')), 'End Block says what is not answered and what is marked');
   await D.screenshot({ path: `${OUT}/63-nbme-end.png` });
   await D.click('#endBox .row [data-do="nbclose"]'); await item(D, 3); await D.keyboard.press('b'); await D.click('#nbEnd'); await D.click('#finBtn'); await D.waitForSelector('#score');
@@ -131,15 +134,16 @@ const waitHead = (p, s) => p.waitForFunction(t => document.getElementById('ht').
   await P.check('#nbme'); await P.click('#goBtn'); await item(P, 1);
   assert(await tidy(P) && /^Item Time: 0:0\dBlock Time: 0:0\d$/.test(await P.textContent('#nbTime')) && await P.isDisabled('#nbGo') && (await P.textContent('#nbGo')) === 'Submit Answer', 'the same screen, with Submit Answer; the time counts up, without a limit');
   await P.click('#opts [data-pick="A"]'); await P.click('[data-cross="B"]');
-  assert(!(await saved(P)).answers[0] && (await list(P)) === '-n - -' && !(await P.$('#verdict')), 'choosing alone does not answer yet');
+  assert(!(await saved(P)).answers[0] && (await list(P)) === '-n - -' && (await marks2(P)) === '1 2 3' && !(await P.$('#verdict')), 'choosing alone does not answer yet');
   await P.click('#skipBtn'); await item(P, 2); await P.click('#prevBtn'); await item(P, 1);
   assert(!!(await P.$('.opt.sel[data-l="A"]')) && await P.isEnabled('#nbGo'), 'the choice is still there after moving away');
   await P.click('#nbGo'); await P.waitForSelector('#verdict.bad');
   assert(!!(await P.$('.opt.wrong[data-l="A"]')) && !!(await P.$('.opt.correct[data-l="C"]')) && await P.isVisible('.explain') && (await list(P)) === 'an - -', 'Submit Answer shows right and wrong, and the explanation');
-  await P.screenshot({ path: `${OUT}/64-nbme-practice.png` });
   await P.keyboard.press('c'); assert((await saved(P)).answers[0] === 'A' && await P.isDisabled('#opts [data-pick="C"]') && await P.isDisabled('[data-cross="B"]'), 'a shown answer is final');
   await P.keyboard.press('Enter'); await item(P, 2); await P.keyboard.press('f'); await P.keyboard.press('Enter'); await P.waitForSelector('#verdict.good'); await P.keyboard.press('Enter'); await item(P, 3);
   assert(true, 'letters and Enter are enough: choose, submit, go on');
+  assert((await marks2(P)) === '✗1no ✓2ok 3' && /^Item 1, incorrect$/.test(await P.getAttribute('#rail button >> nth=0', 'aria-label')) && /^Item 2, correct$/.test(await P.getAttribute('#rail button >> nth=1', 'aria-label')), 'the list marks submitted items as correct or incorrect');
+  await P.screenshot({ path: `${OUT}/64-nbme-practice.png` });
   await P.click('#nbPause'); await P.waitForSelector('#inprog'); assert(/Practice · NBME style$/.test((await P.textContent('#inprog')).trim()), 'Pause leaves it; it can be continued');
   await P.click('#goBtn'); await item(P, 3); await P.click('#nbEnd'); assert(/1 item not answered/.test(await P.textContent('#endBox')) && (await P.textContent('#endBox')).includes('you see your results'), 'End Block says what is not answered');
   await P.keyboard.press('Escape'); await P.keyboard.press('b'); await P.click('#nbGo'); await P.waitForSelector('#verdict.good'); assert((await P.textContent('#nbGo')) === 'See results', 'after the last answer: See results');
