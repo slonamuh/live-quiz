@@ -183,6 +183,9 @@ body.nb .wrap{position:fixed;inset:0;max-width:none;margin:0;padding:0;display:g
 .nblist button.now{background:var(--bar);color:#fff}
 .nblist button .dot{width:7px;height:7px;border-radius:50%;background:currentColor;justify-self:center}
 .nblist button.an .dot{visibility:hidden}
+.nblist .res{display:grid;place-items:center;width:16px;height:16px;border-radius:50%;justify-self:center;color:#fff;font:700 11px/1 Arial,sans-serif}
+.nblist .res.ok{background:var(--good)}
+.nblist .res.no{background:var(--bad)}
 .nblist i{font-style:normal;font-size:12px;white-space:nowrap;text-align:left}
 .nblist svg{width:12px;height:12px;vertical-align:-1px}
 .nblist svg.fl,.nbmark svg{color:#d00000}
@@ -811,8 +814,8 @@ function nbStatus(){                                 // the list of items and th
   var rec = cur.rec, p = progOf(rec), rail = document.getElementById('rail');
   document.getElementById('nbMark').checked = flaggedAt(p, cur.qi);
   rail.classList.toggle('open', listOpen);
-  rail.innerHTML = '<b>Question Status</b>' + orderOf(rec, p).map(function(qi, i){ var an = !!p.answers[qi], f = flaggedAt(p, qi), t = noteOf(p, qi);
-    return '<button type="button" class="' + (an ? 'an' : '') + (i === p.i ? ' now' : '') + '" data-go="' + i + '"' + (i === p.i ? ' aria-current="true"' : '') + (t ? ' title="' + esc(t) + '"' : '') + ' aria-label="Item ' + (i + 1) + ', ' + (an ? 'answered' : 'not answered') + (f ? ', marked' : '') + (t ? ', with a note' : '') + '"><span class="dot"></span><span>' + (i + 1) + '</span><i>' + (f ? ICON.flag : '') + (t ? ICON.pen : '') + '</i></button>'; }).join('');
+  rail.innerHTML = '<b>Question Status</b>' + orderOf(rec, p).map(function(qi, i){ var an = !!p.answers[qi], f = flaggedAt(p, qi), t = noteOf(p, qi), ok = p.answers[qi] === rec.pack.questions[qi].answer, res = an && p.mode === 'practice';      // right or wrong only in Practice
+    return '<button type="button" class="' + (an ? 'an' : '') + (i === p.i ? ' now' : '') + '" data-go="' + i + '"' + (i === p.i ? ' aria-current="true"' : '') + (t ? ' title="' + esc(t) + '"' : '') + ' aria-label="Item ' + (i + 1) + ', ' + (res ? ok ? 'correct' : 'incorrect' : an ? 'answered' : 'not answered') + (f ? ', marked' : '') + (t ? ', with a note' : '') + '">' + (res ? '<span class="res ' + (ok ? 'ok">✓' : 'no">✗') + '</span>' : '<span class="dot"></span>') + '<span>' + (i + 1) + '</span><i>' + (f ? ICON.flag : '') + (t ? ICON.pen : '') + '</i></button>'; }).join('');
 }
 function noteOf(p, qi){ return p.notes && p.notes[qi] || ''; }
 function nbmeOpts(q, p, qi){
