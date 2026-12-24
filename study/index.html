@@ -150,10 +150,9 @@ fieldset.mode input{margin-top:4px;width:18px;height:18px;flex:none}
 .resrow .rt small{color:var(--muted);font-size:.8rem}
 .resrow .fl{flex:none;order:9;color:var(--warn)}
 .err{white-space:pre-line}
-/* Exam, NBME style: its own full screen, laid out like the test software of the real exams (always light, like the original) */
-fieldset.mode label[hidden]{display:none}
-fieldset.mode label.sub{margin-left:28px;border-top:1px dashed var(--line)}
-body.nb{overflow:hidden;--bar:#004976;--bg:#fff;--panel:#fff;--ink:#000;--muted:#4a4f57;--line:#c4c9d0;--accent:#0a5c96;--accent-soft:#d8deee;--accent-ink:#fff;--soft:#eceff4;color-scheme:light}
+/* NBME style: its own full screen, laid out like the test software of the real exams (always light, like the original) */
+fieldset.mode label.sub{border-top:1px dashed var(--line)}
+body.nb{overflow:hidden;--bar:#004976;--bg:#fff;--panel:#fff;--ink:#000;--muted:#4a4f57;--line:#c4c9d0;--accent:#0a5c96;--accent-soft:#d8deee;--accent-ink:#fff;--soft:#eceff4;--good:#16804a;--good-soft:#d7efe0;--bad:#b93a27;--bad-soft:#f6ddd8;color-scheme:light}
 body.nb > header,body.nb > .dock{display:none}
 body.nb .wrap{position:fixed;inset:0;max-width:none;margin:0;padding:0;display:grid;grid-template:auto minmax(0,1fr) auto / 6.2rem minmax(0,1fr);background:#fff;color:#000;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.4}
 .nbbar{grid-column:2;background:var(--bar);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px;font-family:Verdana,Arial,sans-serif;font-size:14px}
@@ -202,6 +201,16 @@ body.nb .wrap{position:fixed;inset:0;max-width:none;margin:0;padding:0;display:g
 .nbopts .cross:disabled,.nbopts .out .cross{color:#a3a8af}
 .nbopts .cross:disabled{cursor:default}
 body.nostrike .nbopts .cross{display:none}
+.nbopts .opt:disabled{cursor:default}
+.nbopts .opt.fade{opacity:1}
+.nbopts .opt.correct{background:var(--good-soft);font-weight:700}
+.nbopts .opt.wrong{background:var(--bad-soft)}
+.nbopts .opt .tick{margin-left:auto;font-weight:700;color:var(--good)}
+.nbopts .opt.wrong .tick{color:var(--bad)}
+.nbcase .why{margin:0}
+.nbcase .banner{border-radius:3px;margin:0 0 14px}
+.nbcase .card{border-radius:3px;margin:16px 0 0;border-top:4px solid var(--accent)}
+.nbgo:disabled{opacity:.45;cursor:default}
 .nbgo{background:#0a72c4;color:#fff;border:1px solid #084f88;border-radius:3px;font:14px Arial,sans-serif;padding:7px 10px;cursor:pointer}
 .nbpanel{position:fixed;z-index:31;right:14px;bottom:74px;width:min(23rem,calc(100% - 28px));background:#d8deee;border:2px solid var(--accent);box-shadow:0 3px 12px rgba(0,0,0,.35);padding:10px;font-size:15px;color:#000}
 .nbpanel .top{display:flex;justify-content:space-between;align-items:center;font-weight:700;margin-bottom:8px}
@@ -222,7 +231,7 @@ body.nb .labsheet{top:var(--nbt,64px) !important;bottom:var(--nbb,64px);left:aut
 @media (min-width: 1000px){ .labsheet:not([hidden]) ~ #nbPanel .nbpanel.calc{right:calc(27rem + 14px)} }      /* beside the lab values */
 @media (min-width: 1100px){
   .nbcase.pic{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 28px;align-items:start}
-  .nbcase.pic figure.qimg{grid-column:2;grid-row:1}
+  .nbcase.pic > figure.qimg{grid-column:2;grid-row:1}
 }
 @media (max-width: 759px){                          /* a phone: the list opens from the item box, the tools get their own row */
   body.nb .wrap{grid-template-columns:minmax(0,1fr)}
@@ -453,12 +462,14 @@ function shuffled(a){
 function orderOf(rec, p){ return p && Array.isArray(p.list) && p.list.length === rec.n ? p.list : inOrder(rec.n); }
 function modeName(m){ return m === 'exam' ? 'Exam' : 'Practice'; }
 function runName(p){ return modeName(p.mode) + (isNbme(p) ? ' · NBME style' : ''); }
-/* Exam, NBME style: one clock for the whole set, an answer is saved as soon as it is tapped, options can be crossed out.
+/* NBME style, for both modes (p.nb in Practice, p.limit in an Exam). Exam: one clock for the whole set, an answer is saved as
+   soon as it is tapped. Practice: no clock; Submit Answer shows the explanation, and until then p.pick[case] keeps the choice.
    p.limit is the time allowed and p.used the time spent, in ms; p.out[case] holds the crossed-out letters, p.hl[case] the highlighted
    stretches of text [from, to], p.notes[case] the note. The clock runs only
    while the exam is on the screen, so a phone call or a closed page costs no time. */
 var CASE_MS = 90000;                                  // 1½ minutes a case
-function isNbme(p){ return !!(p && p.mode === 'exam' && p.limit > 0); }
+function timed(p){ return !!(p && p.mode === 'exam' && p.limit > 0); }
+function isNbme(p){ return timed(p) || !!(p && p.nb && p.mode === 'practice'); }
 function leftOf(p){ return Math.max(0, p.limit - (p.used || 0)); }
 function two(n){ return (n < 10 ? '0' : '') + n; }
 function timeText(ms, up){ var s = up ? Math.ceil(ms / 1000) : Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + two(m) : m) + ':' + two(s % 60); }
@@ -466,6 +477,7 @@ function drawClock(){                                  // also switches the NBME
   var p = cur && !cur.re && cur.view === 'case' ? progOf(cur.rec) : null, on = isNbme(p) && !p.done, el = document.getElementById('nbTime');
   document.body.classList.toggle('nb', on); if (!on) document.getElementById('nbPanel').innerHTML = '';
   if (!on || !el) return;
+  if (!timed(p)) { el.innerHTML = '<span>Block Time Remaining: </span><span>untimed</span>'; return; }
   el.innerHTML = '<span>Block Time Remaining: </span><span id="clock">' + timeText(leftOf(p), true) + '</span>';
   el.classList.toggle('low', leftOf(p) <= Math.min(300000, p.limit / 5));     // the last 5 minutes, or the last fifth of a short set
 }
@@ -473,7 +485,7 @@ var lastTick = performance.now();
 setInterval(function(){
   var now = performance.now(), dt = Math.min(now - lastTick, 5000); lastTick = now;      // at most 5 s at once: a computer that slept costs no time
   if (document.hidden || !document.body.classList.contains('nb') || !cur) return;
-  var rec = cur.rec, p = progOf(rec); if (!isNbme(p) || p.done) return;
+  var rec = cur.rec, p = progOf(rec); if (!timed(p) || p.done) return;
   p.used = Math.min(p.limit, (p.used || 0) + dt); progSave(rec, p); drawClock();
   if (p.used >= p.limit) { var z = document.querySelector('.zoom'); if (z) z.remove(); finishRun(); }
 }, 1000);
@@ -587,14 +599,20 @@ function fig(id, cap){
 }
 function caseHtml(q){ return '<div class="stem">' + stemHtml(q.stem) + '</div>' + fig(q.image, q.imageCaption) + '<p class="lead">' + esc(q.lead) + '</p>'; }
 function answerHtml(q, mine){                     // the answer, the options marked, the explanation
-  var ls = letters(q.options.length), why = q.why || {};
-  var banner = !mine ? '<div class="banner info" id="verdict">You didn’t answer. The correct answer is <b>' + esc(q.answer) + '</b>.</div>'
-    : mine === q.answer ? '<div class="banner good" id="verdict">Correct ✓ — ' + esc(q.answer) + '</div>'
-    : '<div class="banner bad" id="verdict">You chose ' + esc(mine) + '; the correct answer is <b>' + esc(q.answer) + '</b>.</div>';
+  var ls = letters(q.options.length);
   var opts = '<div class="opts">' + q.options.map(function(o, i){ var l = ls[i];
     return '<button class="opt ' + (l === q.answer ? 'correct' : l === mine ? 'wrong' : 'fade') + '" disabled data-l="' + l + '"><span class="l">' + l + '</span><span class="x">' + esc(o) + '</span></button>'; }).join('') + '</div>';
+  return verdictHtml(q, mine) + opts + explainHtml(q, mine);
+}
+function verdictHtml(q, mine){
+  return !mine ? '<div class="banner info" id="verdict">You didn’t answer. The correct answer is <b>' + esc(q.answer) + '</b>.</div>'
+    : mine === q.answer ? '<div class="banner good" id="verdict">Correct ✓ — ' + esc(q.answer) + '</div>'
+    : '<div class="banner bad" id="verdict">You chose ' + esc(mine) + '; the correct answer is <b>' + esc(q.answer) + '</b>.</div>';
+}
+function explainHtml(q, mine){
+  var ls = letters(q.options.length), why = q.why || {};
   var wl = ls.filter(function(l){ return l !== q.answer && why[l]; });
-  return banner + opts + '<div class="card explain">' + (q.explain ? '<p style="margin-top:0">' + esc(q.explain) + '</p>' : '<p class="muted" style="margin-top:0">No explanation in this set.</p>') + fig(q.explainImage, q.explainCaption) +
+  return '<div class="card explain">' + (q.explain ? '<p style="margin-top:0">' + esc(q.explain) + '</p>' : '<p class="muted" style="margin-top:0">No explanation in this set.</p>') + fig(q.explainImage, q.explainCaption) +
     (wl.length ? '<h3>Why not the others</h3><ul class="why">' + wl.map(function(l){ return '<li' + (l === mine ? ' class="mine"' : '') + '><b>' + l + '</b>' + esc(why[l]) + fig(whyPicOf(q, l), whyCapOf(q, l)) + '</li>'; }).join('') + '</ul>' : '') +
     (q.objective ? '<p class="obj"><b>Take-home:</b> ' + esc(q.objective) + '</p>' : '') + '</div>';
 }
@@ -652,12 +670,12 @@ function showSet(rec){
   setHead(rec.title, false);
   app.innerHTML = '<h1>' + esc(rec.title) + '</h1>' + (rec.description ? '<p>' + esc(rec.description) + '</p>' : '') +
     '<p class="muted">' + nOf(rec.n, 'case') + ' · ' + (rec.source === 'course' ? 'course set' : 'from a file') + '</p>' +
-    (p && !p.done ? '<div class="card" id="inprog"><b>In progress:</b> ' + whereOf(rec, p) + ' · ' + runName(p) + (isNbme(p) ? ' · ' + timeText(leftOf(p), true) + ' left' : '') + '</div>' : '') +
+    (p && !p.done ? '<div class="card" id="inprog"><b>In progress:</b> ' + whereOf(rec, p) + ' · ' + runName(p) + (timed(p) ? ' · ' + timeText(leftOf(p), true) + ' left' : '') + '</div>' : '') +
     (p && p.done ? '<div class="card" id="last">Last score <b>' + p.score + ' / ' + rec.n + '</b> (' + Math.round(p.score * 100 / rec.n) + '%) · ' + runName(p) + ' · <button class="link" data-do="results">See results</button></div>' : '') + missHtml(rec, p) +
     '<fieldset class="mode"><legend>Mode</legend>' +
       '<label><input type="radio" name="mode" value="practice"' + (mode === 'practice' ? ' checked' : '') + '><span><b>Practice</b><br><span class="muted small">The answer and explanation after each case</span></span></label>' +
       '<label><input type="radio" name="mode" value="exam" id="modeExam"' + (mode === 'exam' ? ' checked' : '') + '><span><b>Exam</b><br><span class="muted small">No answers until the end; then your score and a review of every case</span></span></label>' +
-      '<label class="sub" id="nbmeRow"' + (mode === 'exam' ? '' : ' hidden') + '><input type="checkbox" id="nbme"' + (store.get(NBME) ? ' checked' : '') + '><span><b>NBME style</b><br><span class="muted small">With a clock: ' + timeText(rec.n * CASE_MS) + ' for this set (1½ minutes a case). The screen works like the one in the real USMLE and NBME exams: mark, strike out, highlight, notes, calculator. The clock stops while you are away. Not made or approved by NBME.</span></span></label></fieldset>' +
+      '<label class="sub" id="nbmeRow"><input type="checkbox" id="nbme"' + (store.get(NBME) ? ' checked' : '') + '><span><b>NBME style</b><br><span class="muted small">The screen works like the one in the real USMLE and NBME exams: mark, strike out, highlight, notes, calculator. <span id="nbmeTime">' + nbmeTime(mode, rec.n) + '</span> Not made or approved by NBME.</span></span></label></fieldset>' +
     '<fieldset class="mode"><legend>Order of the cases</legend>' +
       '<label><input type="radio" name="order" value="set"' + (shuffleOn() ? '' : ' checked') + '><span><b>As in the set</b></span></label>' +
       '<label><input type="radio" name="order" value="shuffle" id="orderShuffle"' + (shuffleOn() ? ' checked' : '') + '><span><b>Shuffled</b><br><span class="muted small">A new order each time you start</span></span></label></fieldset>';
@@ -665,12 +683,13 @@ function showSet(rec){
     : '<button data-do="start" id="goBtn">Start</button>');
   window.scrollTo(0, 0);
 }
+function nbmeTime(mode, n){ return mode === 'exam' ? 'With a clock: ' + timeText(n * CASE_MS) + ' for this set (1½ minutes a case). The clock stops while you are away.' : 'No clock in Practice.'; }
 function chosenMode(){ var r = document.querySelector('input[name="mode"]:checked'); return r && r.value === 'exam' ? 'exam' : 'practice'; }
 function startRun(){
   var mode = chosenMode(); store.set(MODE, mode);
   var p = { ver: cur.rec.ver, mode: mode, i: 0, answers: {}, done: false, startedAt: Date.now(), miss: missOf(cur.rec, progOf(cur.rec)) };
   if (shuffleOn()) p.list = shuffled(inOrder(cur.rec.n));
-  if (mode === 'exam' && store.get(NBME)) { p.limit = cur.rec.n * CASE_MS; p.used = 0; }
+  if (store.get(NBME)) { if (mode === 'exam') { p.limit = cur.rec.n * CASE_MS; p.used = 0; } else p.nb = 1; }
   progSave(cur.rec, p); cur.rec.usedAt = Date.now(); idb.put(cur.rec).catch(function(){});
   showCase();
 }
@@ -680,13 +699,13 @@ function startRun(){
 var leave = false, sure2 = false;                    // leaving with a choice not saved; Finish was tapped once
 function answeredN(rec, p){ return inOrder(rec.n).filter(function(i){ return p.answers[i]; }).length; }
 function flaggedAt(p, qi){ return !!(p.flags && p.flags[qi]); }
-function unsaved(p){ return !!sel && p.answers[cur.qi] !== sel; }
+function unsaved(p){ return !isNbme(p) && !!sel && p.answers[cur.qi] !== sel; }
 function showCase(){
   var rec = cur.rec, p = progOf(rec), r = p && (cur.re ? p.re : p); if (!r) return showSet(rec);
   if (!cur.re && p.i >= rec.n) { if (!isNbme(p) || p.done) return showAll(); p.i = rec.n - 1; progSave(rec, p); }      // NBME style has no All cases screen
   var qs = rec.pack.questions, n = r.list ? r.list.length : qs.length, qi = r.list ? r.list[r.i] : r.i, q = qs[qi], mine = r.answers[qi], exam = !cur.re && p.mode === 'exam', nb = !cur.re && isNbme(p);
   cur.view = 'case'; cur.qi = qi; sel = exam && mine ? mine : null; leave = false;
-  if (nb) { nbDraw(q, p, n); return; }
+  if (nb) { sel = mine || p.pick && p.pick[qi] || null; nbDraw(q, p, n); return; }
   setHead((cur.re ? 'My mistakes · ' : modeName(p.mode) + ' · Case ') + (r.i + 1) + ' of ' + n, true);
   var h = '';
   if (!exam && mine) h += answerHtml(q, mine);
@@ -730,13 +749,19 @@ function nbDraw(q, p, n){
       '<div class="grp">' + tool('prevBtn', 'back', ICON.prev, 'Previous', at === 1) + '<span class="nbpos">' + at + ' / ' + n + '</span>' + tool('skipBtn', 'skip', ICON.next, 'Next', at === n) + '</div>' +
       '<div class="grp tools">' + tool('nbLab', 'nblab', ICON.lab, 'Lab Values') + tool('nbNotes', 'nbnotes', ICON.note, 'Notes') + tool('nbCalc', 'nbcalc', ICON.calc, 'Calculator') + tool('nbSet', 'nbset', ICON.set, 'Settings') + '</div></div>' +
     '<div class="nbmain" id="nbMain"><label class="nbmark"><input type="checkbox" id="nbMark">' + ICON.flag + 'Mark Question</label>' +
-      '<div class="nbcase' + (pic ? ' pic' : '') + '">' + pic + '<div><div class="stem" id="nbText">' + stem + '</div><div class="nbopts" id="opts" role="radiogroup" aria-label="Options">' + nbmeOpts(q, p, cur.qi) + '</div>' +
-      '<button type="button" class="nbgo" id="nbGo" data-do="' + (at === n ? 'nbend' : 'skip') + '">' + (at === n ? 'End Block' : 'Proceed to Next Item') + '</button></div></div></div>' +
+      '<div class="nbcase' + (pic ? ' pic' : '') + '">' + pic + '<div><div class="stem" id="nbText">' + stem + '</div><div id="nbArea">' + nbArea(q, p) + '</div></div></div></div>' +
     '<div class="nbbar b"><div class="nbtime" id="nbTime" role="timer"></div>' + tool('nbPause', 'nbpause', ICON.pause, 'Pause') + tool('nbEnd', 'nbend', ICON.end, 'End Block') + '</div>';
   setDock(''); setHead('Case ' + at + ' of ' + n, true);
   drawMarks(p); nbStatus(); nbPanel();
   var now = document.querySelector('#rail .now'), rail = now.parentNode; rail.scrollTop = now.offsetTop - rail.clientHeight / 2;
   var bars = document.querySelectorAll('.nbbar'); document.body.style.setProperty('--nbt', bars[0].offsetHeight + 'px'); document.body.style.setProperty('--nbb', bars[1].offsetHeight + 'px');
+}
+function nbArea(q, p){                               // the options, the button under them and, in Practice, the answer
+  var qi = cur.qi, last = p.i >= cur.rec.n - 1, prac = p.mode === 'practice', mine = p.answers[qi], shown = prac && mine;
+  return '<div class="nbopts" id="opts" role="radiogroup" aria-label="Options">' + nbmeOpts(q, p, qi) + '</div>' + (shown ? verdictHtml(q, mine) : '') +
+    (prac && !mine ? '<button type="button" class="nbgo" id="nbGo" data-do="submit"' + (sel ? '' : ' disabled') + '>Submit Answer</button>'
+      : '<button type="button" class="nbgo" id="nbGo" data-do="' + (!last ? 'skip' : prac && answeredN(cur.rec, p) === cur.rec.n ? 'nbfin' : 'nbend') + '">' + (!last ? 'Proceed to Next Item' : prac && answeredN(cur.rec, p) === cur.rec.n ? 'See results' : 'End Block') + '</button>') +
+    (shown ? explainHtml(q, mine) : '');
 }
 function nbStatus(){                                 // the list of items and the mark
   var rec = cur.rec, p = progOf(rec), rail = document.getElementById('rail');
@@ -747,18 +772,19 @@ function nbStatus(){                                 // the list of items and th
 }
 function noteOf(p, qi){ return p.notes && p.notes[qi] || ''; }
 function nbmeOpts(q, p, qi){
-  var out = p.out && p.out[qi] || {};
+  var out = p.out && p.out[qi] || {}, shown = p.mode === 'practice' && p.answers[qi];
   return letters(q.options.length).map(function(l, i){ var x = !!out[l], on = l === sel;
-    return '<div class="optrow' + (x ? ' out' : '') + '"><button type="button" role="radio" class="opt' + (on ? ' sel' : '') + '" data-pick="' + l + '" data-l="' + l + '" aria-checked="' + on + '"><span class="r"></span><span class="x">' + l + '. ' + esc(q.options[i]) + '</span></button>' +
-      '<button type="button" class="cross" data-cross="' + l + '" aria-pressed="' + x + '" aria-label="Strike out ' + l + '" title="Strike out"' + (on ? ' disabled' : '') + '>ab</button></div>'; }).join('');
+    return '<div class="optrow' + (x ? ' out' : '') + '"><button type="button" role="radio" class="opt' + (on ? ' sel' : '') + (shown ? l === q.answer ? ' correct' : on ? ' wrong' : ' fade' : '') + '"' + (shown ? ' disabled' : '') + ' data-pick="' + l + '" data-l="' + l + '" aria-checked="' + on + '"><span class="r"></span><span class="x">' + l + '. ' + esc(q.options[i]) + '</span>' + (shown && (on || l === q.answer) ? '<span class="tick">' + (l === q.answer ? '✓' : '✗') + '</span>' : '') + '</button>' +
+      '<button type="button" class="cross" data-cross="' + l + '" aria-pressed="' + x + '" aria-label="Strike out ' + l + '" title="Strike out"' + (on || shown ? ' disabled' : '') + '>ab</button></div>'; }).join('');
 }
 function nbmeSet(l, cross){                          // tap an option: it is the answer, saved at once; tap its "ab": struck out, or not any more
-  var rec = cur.rec, p = progOf(rec), qi = cur.qi; if (!p || p.done || (cross && p.answers[qi] === l)) return;      // the answer itself cannot be struck out
+  var rec = cur.rec, p = progOf(rec), qi = cur.qi, prac = p && p.mode === 'practice';
+  if (!p || p.done || (cross && sel === l) || (prac && p.answers[qi])) return;      // the chosen option cannot be struck out; in Practice a shown answer is final
   if (!p.out) p.out = {};
   var o = p.out[qi] || (p.out[qi] = {});
-  if (!cross) { p.answers[qi] = l; delete o[l]; } else if (o[l]) delete o[l]; else o[l] = 1;
-  sel = p.answers[qi] || null; progSave(rec, p);
-  document.getElementById('opts').innerHTML = nbmeOpts(rec.pack.questions[qi], p, qi); nbStatus();
+  if (!cross) { if (!prac) p.answers[qi] = l; else (p.pick || (p.pick = {}))[qi] = l; sel = l; delete o[l]; } else if (o[l]) delete o[l]; else o[l] = 1;
+  progSave(rec, p);
+  document.getElementById('nbArea').innerHTML = nbArea(rec.pack.questions[qi], p); nbStatus();
   var b = document.querySelector('#opts [data-' + (cross ? 'cross' : 'pick') + '="' + l + '"]'); if (b) b.focus({ preventScroll: true });
 }
 /* Highlighting: drag over the text with a mouse; click a highlight to remove it. Kept as positions in the text of the case. */
@@ -798,7 +824,7 @@ function nbPanel(){
   if (nbOpen === 'set') h = '<div class="nbpanel set" role="dialog" aria-label="Settings">' + top('Settings') + 'Text size<div class="row" id="nbSizes">' + [[1, 'Normal'], [1.2, 'Large'], [1.45, 'Extra large']].map(function(z){ return '<button type="button" data-size="' + z[0] + '" aria-pressed="' + (l.size === z[0]) + '">' + (l.size === z[0] ? '✓ ' : '') + z[1] + '</button>'; }).join('') + '</div>' +
     '<div class="row"><button type="button" data-do="nbstrike" id="nbStrike">' + (l.strike ? 'Hide' : 'Show') + ' strikeout buttons</button></div></div>';
   if (nbOpen === 'end') { var left = cur.rec.n - answeredN(cur.rec, p), m = Object.keys(p.flags || {}).length;
-    h = '<div class="nbshade"><div class="nbpanel" role="alertdialog" aria-label="End Block" id="endBox">' + top('End Block') + '<p>' + (left ? '<b>' + nOf(left, 'item') + '</b> not answered. ' : 'All items are answered. ') + (m ? '<b>' + nOf(m, 'item') + '</b> marked. ' : '') + '</p><p>After you end the block, you can’t change your answers.</p><div class="row"><button type="button" data-do="nbclose">Return to the block</button><button type="button" class="stop" data-do="nbfin" id="finBtn">End Block</button></div></div></div>'; }
+    h = '<div class="nbshade"><div class="nbpanel" role="alertdialog" aria-label="End Block" id="endBox">' + top('End Block') + '<p>' + (left ? '<b>' + nOf(left, 'item') + '</b> not answered. ' : 'All items are answered. ') + (m ? '<b>' + nOf(m, 'item') + '</b> marked. ' : '') + '</p><p>' + (p.mode === 'exam' ? 'After you end the block, you can’t change your answers.' : 'After you end the block, you see your results.') + '</p><div class="row"><button type="button" data-do="nbclose">Return to the block</button><button type="button" class="stop" data-do="nbfin" id="finBtn">End Block</button></div></div></div>'; }
   el.innerHTML = h;
   [['nbNotes', 'notes'], ['nbCalc', 'calc'], ['nbSet', 'set']].forEach(function(b){ var on = nbOpen === b[1], t = document.getElementById(b[0]); t.classList.toggle('on', on); t.setAttribute('aria-expanded', on); });
   var f = nbOpen === 'notes' ? document.getElementById('nbNote') : nbOpen === 'end' ? el.querySelector('.row button') : null; if (f) f.focus();
@@ -873,7 +899,8 @@ function submit(){
   if (cur.re && sel === rec.pack.questions[qi].answer) p.miss = missOf(rec, p).filter(function(i){ return i !== qi; });
   progSave(rec, p);
   if (exam) return goTo(p.i + 1);
-  showCase();
+  if (!cur.re && isNbme(p)) { if (p.pick) { delete p.pick[qi]; progSave(rec, p); } document.getElementById('nbArea').innerHTML = nbArea(rec.pack.questions[qi], p); nbStatus(); document.getElementById('nbGo').focus({ preventScroll: true }); }
+  else showCase();
   var v = document.getElementById('verdict'), b = v && v.getBoundingClientRect();   // bring the verdict into view only when it is not
   if (b && (b.top < 70 || b.bottom > innerHeight - 140) && v.scrollIntoView) v.scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
@@ -916,7 +943,7 @@ function showResults(){
   var qs = rec.pack.questions, n = qs.length, pc = Math.round(p.score * 100 / n);
   cur.view = 'results'; cur.qi = -1;
   setHead('Results · ' + rec.title, false);
-  app.innerHTML = '<div class="card center"><div class="muted">Your score · ' + runName(p) + '</div><div class="score" id="score">' + p.score + ' / ' + n + '</div><div class="big">' + pc + '%</div>' + (isNbme(p) ? '<div class="muted" id="timeUsed">' + (leftOf(p) ? 'Time used: ' + timeText(p.used || 0) + ' of ' + timeText(p.limit) : 'The time ran out (' + timeText(p.limit) + ').') + '</div>' : '') + '</div>' + missHtml(rec, p) +
+  app.innerHTML = '<div class="card center"><div class="muted">Your score · ' + runName(p) + '</div><div class="score" id="score">' + p.score + ' / ' + n + '</div><div class="big">' + pc + '%</div>' + (timed(p) ? '<div class="muted" id="timeUsed">' + (leftOf(p) ? 'Time used: ' + timeText(p.used || 0) + ' of ' + timeText(p.limit) : 'The time ran out (' + timeText(p.limit) + ').') + '</div>' : '') + '</div>' + missHtml(rec, p) +
     '<p class="muted small">Tap a case to see its answer and explanation.</p><div class="res">' + orderOf(rec, p).map(function(qi, i){
       var q = qs[qi], mine = p.answers[qi], ok = mine === q.answer, t = topicOf(q), c = conceptOf(q);
       return '<button class="resrow" data-rev="' + i + '"><span class="n">' + (i + 1) + '</span><span class="mk ' + (ok ? 'ok' : mine ? 'no' : 'none') + '">' + (ok ? '✓' : mine ? '✗' : '–') + '</span>' + (flaggedAt(p, qi) ? '<span title="Flagged" aria-label="Flagged" class="fl">⚑</span>' : '') +
@@ -996,7 +1023,7 @@ document.addEventListener('click', function(e){
 }, true);
 document.addEventListener('contextmenu', function(e){ var o = e.target.closest('.nbopts .opt'); if (o) { e.preventDefault(); nbmeSet(o.getAttribute('data-pick'), true); } });
 document.addEventListener('input', function(e){ if (e.target.id === 'nbNote') saveNote(e.target.value); });
-document.addEventListener('change', function(e){ if (e.target.id === 'nbMark') flag(); if (e.target.name === 'order') store.set(ORDER, e.target.value); if (e.target.name === 'mode') document.getElementById('nbmeRow').hidden = chosenMode() !== 'exam'; if (e.target.id === 'nbme') store.set(NBME, e.target.checked); if (e.target.id === 'file') { openFile(e.target.files[0]); e.target.value = ''; } });
+document.addEventListener('change', function(e){ if (e.target.id === 'nbMark') flag(); if (e.target.name === 'order') store.set(ORDER, e.target.value); if (e.target.name === 'mode') document.getElementById('nbmeTime').textContent = nbmeTime(chosenMode(), cur.rec.n); if (e.target.id === 'nbme') store.set(NBME, e.target.checked); if (e.target.id === 'file') { openFile(e.target.files[0]); e.target.value = ''; } });
 document.getElementById('homeBtn').addEventListener('click', function(){ if (labOpen) closeLab(true); home(); });
 window.addEventListener('popstate', function(){
   if (labPopHandled) { labPopHandled = false; return; }             // Back only closed the lab values
@@ -1007,7 +1034,11 @@ document.addEventListener('keydown', function(e){                 // laptop: let
   var k = e.key;
   if (/^[a-hA-H]$/.test(k) && cur.view === 'case') { var b = document.querySelector('#opts [data-pick="' + k.toUpperCase() + '"]'); if (b) { e.preventDefault(); pick(k.toUpperCase()); } }
   else if ((k === 'ArrowLeft' || k === 'ArrowRight') && cur.view === 'case') { var n = document.getElementById(k === 'ArrowLeft' ? 'prevBtn' : 'skipBtn'); if (n && !n.disabled) { e.preventDefault(); n.click(); } }
-  else if (k === 'Enter' && !document.body.classList.contains('nb')) { var d = dock.querySelector('.in:not(.navrow) button:not(.alt):not(:disabled):not(#finBtn)'); if (d) { e.preventDefault(); d.click(); } }
+  else if (k === 'Enter' && document.body.classList.contains('nb')) {      // Practice: Enter submits, then goes on; in an Exam it only presses the button in focus, as in the real one
+    var go = document.getElementById('nbGo'), at = document.activeElement;
+    if (progOf(cur.rec).mode === 'practice' && !go.disabled && (at === document.body || at === go || at.closest('#opts'))) { e.preventDefault(); go.click(); }
+  }
+  else if (k === 'Enter') { var d = dock.querySelector('.in:not(.navrow) button:not(.alt):not(:disabled):not(#finBtn)'); if (d) { e.preventDefault(); d.click(); } }
 });
 document.addEventListener('keydown', function(e){ if (e.key === 'Escape') { var z = document.querySelector('.zoom'); if (z) z.remove(); else if (nbOpen) { nbOpen = ''; nbPanel(); } else if (listOpen) { listOpen = false; nbStatus(); } } });
 ['dragover', 'dragenter'].forEach(function(ev){ document.addEventListener(ev, function(e){ if (!cur && e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0) { e.preventDefault(); document.body.classList.add('over'); } }); });
