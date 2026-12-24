@@ -93,8 +93,10 @@ const waitHead = (p, s) => p.waitForFunction(t => document.getElementById('ht').
   await S.click('#opts [data-pick="F"]'); await S.click('#submitBtn');
   await waitHead(S, 'Exam · Case 3 of 3');
   await S.click('#opts [data-pick="B"]');
-  assert((await S.textContent('#submitBtn')).includes('Submit & finish'), 'the last case: “Submit & finish”');
   await S.click('#submitBtn');
+  await S.waitForSelector('.cells');
+  assert((await S.textContent('#ovN')) === '3 of 3' && !(await S.$('#score')), 'after the last case: All cases, to check before finishing');
+  await S.waitForSelector('.cells'); await S.click('#finBtn'); await S.waitForSelector('#finWarn'); await S.click('#finBtn');
   await S.waitForSelector('#score');
   assert((await S.textContent('#score')).trim() === '2 / 3' && !!(await S.$('#reviewBtn')), 'then the score and “Review answers”');
   await S.click('#reviewBtn');

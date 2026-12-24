@@ -108,7 +108,9 @@ fieldset.mode input{margin-top:4px;width:18px;height:18px;flex:none}
 .resrow .mk.none{background:var(--line)}
 .resrow .rt{flex:1;min-width:0;display:flex;flex-direction:column}
 .resrow .rt small{color:var(--muted);font-size:.8rem}
+.resrow .fl{flex:none;order:9;color:var(--warn)}
 .err{white-space:pre-line}
+/*__NAVCSS__*/
 /*__LABSCSS__*/
 </style>
 </head>
@@ -140,7 +142,7 @@ var store = {
   get: function(k){ try { return JSON.parse(localStorage.getItem(k)); } catch(e){ return null; } },
   set: function(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
 };
-var PROG = 'livequiz-study-progress-v1', MODE = 'livequiz-study-mode', LISTING = 'livequiz-study-listing-v1';
+var PROG = 'livequiz-study-progress-v1', MODE = 'livequiz-study-mode', ORDER = 'livequiz-study-order', LISTING = 'livequiz-study-listing-v1';
 function progAll(){ return store.get(PROG) || {}; }
 function progOf(rec){ var p = rec && progAll()[rec.key]; return p && p.ver === rec.ver ? p : null; }
 function progSave(rec, p){ var a = progAll(); if (p) a[rec.key] = p; else delete a[rec.key]; store.set(PROG, a); }
@@ -182,6 +184,17 @@ function missHtml(rec, p){
   if (m || (p && p.re)) return '<div class="card" id="missCard"><b>' + nOf(m, 'case') + '</b> to practise again.<button class="btn primary wide" data-do="retry" id="retryBtn">' + (p.re ? 'Continue my mistakes' : 'Practise my mistakes') + '</button></div>';
   return p && p.done && p.score < rec.n ? '<p class="muted" id="missNone">✓ You have since answered every missed case correctly.</p>' : '';
 }
+/* The order of the cases: as in the set, or shuffled. A shuffled run keeps its own order in p.list (case indexes), so it
+   can be continued; answers are always stored by the case's index in the set. */
+function shuffleOn(){ return store.get(ORDER) === 'shuffle'; }
+function inOrder(n){ var a = []; for (var i = 0; i < n; i++) a.push(i); return a; }
+function shuffled(a){
+  if (a.length < 2) return a.slice();
+  var b, r = new Uint32Array(a.length);
+  do { b = a.slice(); crypto.getRandomValues(r); for (var i = b.length - 1; i > 0; i--) { var j = r[i] % (i + 1), t = b[i]; b[i] = b[j]; b[j] = t; } } while (b.join() === a.join());   // never the old order
+  return b;
+}
+function orderOf(rec, p){ return p && Array.isArray(p.list) && p.list.length === rec.n ? p.list : inOrder(rec.n); }
 function modeName(m){ return m === 'exam' ? 'Exam' : 'Practice'; }
 
 /* ---------- sets ---------- */
@@ -274,9 +287,10 @@ function setHead(t, labs){
   if (labOpen && (!labs || labTag !== labTagFn())) closeLab(false);
 }
 labTagFn = function(){ return cur && cur.view ? cur.view + ':' + cur.qi : -1; };
-function setDock(buttons){
+function setDock(buttons, nav){
+  document.body.classList.toggle('nav', !!nav);
   if (!buttons) { dock.hidden = true; dock.innerHTML = ''; return; }
-  dock.innerHTML = '<div class="in">' + buttons + '</div>'; dock.hidden = false;
+  dock.innerHTML = (nav ? '<div class="in navrow">' + nav + '</div>' : '') + '<div class="in">' + buttons + '</div>'; dock.hidden = false;
 }
 function stemHtml(stem){
   var html = '', list = [];
@@ -301,11 +315,12 @@ function answerHtml(q, mine){                     // the answer, the options mar
     (wl.length ? '<h3>Why not the others</h3><ul class="why">' + wl.map(function(l){ return '<li' + (l === mine ? ' class="mine"' : '') + '><b>' + l + '</b>' + esc(why[l]) + fig(whyPicOf(q, l), whyCapOf(q, l)) + '</li>'; }).join('') + '</ul>' : '') +
     (q.objective ? '<p class="obj"><b>Take-home:</b> ' + esc(q.objective) + '</p>' : '') + '</div>';
 }
+function whereOf(rec, p){ return p.i < rec.n ? 'case ' + (p.i + 1) + ' of ' + rec.n : answeredN(rec, p) + ' of ' + rec.n + ' answered'; }
 function statusOf(rec){
   var p = progOf(rec); if (!p) return '';
   var m = missOf(rec, p).length, again = m ? ' · ' + m + ' to practise again' : '';
   return (p.done ? 'Last score ' + p.score + ' / ' + rec.n + ' (' + Math.round(p.score * 100 / rec.n) + '%) · ' + modeName(p.mode)
-    : 'In progress: case ' + (p.i + 1) + ' of ' + rec.n + ' · ' + modeName(p.mode)) + again;
+    : 'In progress: ' + whereOf(rec, p) + ' · ' + modeName(p.mode)) + again;
 }
 function rowHtml(attr, title, desc, meta){
   return '<button class="setrow" ' + attr + '><span class="tx"><span class="st">' + esc(title) + '</span>' + (desc ? '<span class="sd">' + esc(desc) + '</span>' : '') +
@@ -354,11 +369,14 @@ function showSet(rec){
   setHead(rec.title, false);
   app.innerHTML = '<h1>' + esc(rec.title) + '</h1>' + (rec.description ? '<p>' + esc(rec.description) + '</p>' : '') +
     '<p class="muted">' + nOf(rec.n, 'case') + ' · ' + (rec.source === 'course' ? 'course set' : 'from a file') + '</p>' +
-    (p && !p.done ? '<div class="card" id="inprog"><b>In progress:</b> case ' + (p.i + 1) + ' of ' + rec.n + ' · ' + modeName(p.mode) + '</div>' : '') +
+    (p && !p.done ? '<div class="card" id="inprog"><b>In progress:</b> ' + whereOf(rec, p) + ' · ' + modeName(p.mode) + '</div>' : '') +
     (p && p.done ? '<div class="card" id="last">Last score <b>' + p.score + ' / ' + rec.n + '</b> (' + Math.round(p.score * 100 / rec.n) + '%) · ' + modeName(p.mode) + ' · <button class="link" data-do="results">See results</button></div>' : '') + missHtml(rec, p) +
     '<fieldset class="mode"><legend>Mode</legend>' +
       '<label><input type="radio" name="mode" value="practice"' + (mode === 'practice' ? ' checked' : '') + '><span><b>Practice</b><br><span class="muted small">The answer and explanation after each case</span></span></label>' +
-      '<label><input type="radio" name="mode" value="exam" id="modeExam"' + (mode === 'exam' ? ' checked' : '') + '><span><b>Exam</b><br><span class="muted small">No answers until the end; then your score and a review of every case</span></span></label></fieldset>';
+      '<label><input type="radio" name="mode" value="exam" id="modeExam"' + (mode === 'exam' ? ' checked' : '') + '><span><b>Exam</b><br><span class="muted small">No answers until the end; then your score and a review of every case</span></span></label></fieldset>' +
+    '<fieldset class="mode"><legend>Order of the cases</legend>' +
+      '<label><input type="radio" name="order" value="set"' + (shuffleOn() ? '' : ' checked') + '><span><b>As in the set</b></span></label>' +
+      '<label><input type="radio" name="order" value="shuffle" id="orderShuffle"' + (shuffleOn() ? ' checked' : '') + '><span><b>Shuffled</b><br><span class="muted small">A new order each time you start</span></span></label></fieldset>';
   setDock(p && !p.done ? '<button class="alt" data-do="restart" id="restartBtn">Start over</button><button data-do="continue" id="goBtn">Continue</button>'
     : '<button data-do="start" id="goBtn">Start</button>');
   window.scrollTo(0, 0);
@@ -367,51 +385,102 @@ function chosenMode(){ var r = document.querySelector('input[name="mode"]:checke
 function startRun(){
   var mode = chosenMode(); store.set(MODE, mode);
   var p = { ver: cur.rec.ver, mode: mode, i: 0, answers: {}, done: false, startedAt: Date.now(), miss: missOf(cur.rec, progOf(cur.rec)) };
+  if (shuffleOn()) p.list = shuffled(inOrder(cur.rec.n));
   progSave(cur.rec, p); cur.rec.usedAt = Date.now(); idb.put(cur.rec).catch(function(){});
   showCase();
 }
+/* Moving around (Practice and Exam): p.i is the position in the run, or the number of cases for the All cases screen;
+   p.flags holds the flagged cases. In Practice an answer is final, because its explanation is shown; in an Exam it can
+   be changed until Finish. A round of "Practise my mistakes" only moves forward. */
+var leave = false, sure2 = false;                    // leaving with a choice not saved; Finish was tapped once
+function answeredN(rec, p){ return inOrder(rec.n).filter(function(i){ return p.answers[i]; }).length; }
+function flaggedAt(p, qi){ return !!(p.flags && p.flags[qi]); }
+function unsaved(p){ return !!sel && p.answers[cur.qi] !== sel; }
 function showCase(){
   var rec = cur.rec, p = progOf(rec), r = p && (cur.re ? p.re : p); if (!r) return showSet(rec);
-  var qs = rec.pack.questions, n = r.list ? r.list.length : qs.length, qi = r.list ? r.list[r.i] : r.i, q = qs[qi], mine = r.answers[qi], exam = !cur.re && p.mode === 'exam', last = r.i >= n - 1;
-  cur.view = 'case'; cur.qi = qi; sel = null;
+  if (!cur.re && p.i >= rec.n) return showAll();
+  var qs = rec.pack.questions, n = r.list ? r.list.length : qs.length, qi = r.list ? r.list[r.i] : r.i, q = qs[qi], mine = r.answers[qi], exam = !cur.re && p.mode === 'exam';
+  cur.view = 'case'; cur.qi = qi; sel = exam && mine ? mine : null; leave = false;
   setHead((cur.re ? 'My mistakes · ' : modeName(p.mode) + ' · Case ') + (r.i + 1) + ' of ' + n, true);
   var h = '';
-  if (!exam && mine) {
-    h += answerHtml(q, mine);
-    setDock('<button data-do="next" id="nextBtn">' + (last ? 'See results' : 'Next case') + '</button>');
-  } else {
+  if (!exam && mine) h += answerHtml(q, mine);
+  else {
     var ls = letters(q.options.length);
-    h += '<div class="opts" id="opts">' + q.options.map(function(o, i){ return '<button class="opt" data-pick="' + ls[i] + '" data-l="' + ls[i] + '"><span class="l">' + ls[i] + '</span><span class="x">' + esc(o) + '</span></button>'; }).join('') + '</div>';
-    setDock('<button data-do="submit" id="submitBtn" disabled>' + (exam ? (last ? 'Submit & finish' : 'Submit & next case') : 'Submit answer') + '</button>');
+    h += (mine ? '<p class="saved" id="saved">✓ Saved: <b>' + esc(mine) + '</b>. You can change it.</p>' : '') +
+      '<div class="opts" id="opts">' + q.options.map(function(o, i){ return '<button class="opt' + (ls[i] === sel ? ' sel' : '') + '" data-pick="' + ls[i] + '" data-l="' + ls[i] + '"><span class="l">' + ls[i] + '</span><span class="x">' + esc(o) + '</span></button>'; }).join('') + '</div>';
   }
   app.innerHTML = '<div class="case"><div class="caseL">' + caseHtml(q) + '</div><div class="caseR">' + h + '</div></div>';
+  caseDock();
+}
+function caseDock(){                                 // the buttons under a case; drawn again when a choice or the flag changes
+  var rec = cur.rec, p = progOf(rec), r = cur.re ? p.re : p, n = r.list ? r.list.length : rec.n, last = r.i >= n - 1, mine = r.answers[cur.qi], exam = !cur.re && p.mode === 'exam';
+  var main = !exam && mine ? '<button data-do="next" id="nextBtn">' + (!last ? 'Next case' : cur.re || answeredN(rec, p) === rec.n ? 'See results' : 'All cases') + '</button>'
+    : '<button data-do="submit" id="submitBtn"' + (sel ? '' : ' disabled') + '>' + (!exam ? 'Submit answer' : (mine ? 'Save' : 'Submit') + (last ? ' answer' : ' & next case')) + '</button>';
+  if (cur.re) return setDock(main);
+  var f = flaggedAt(p, cur.qi);
+  setDock((leave && unsaved(p) ? '<div class="warnmsg" id="unsaved">' + esc(sel) + ' is not saved yet. Tap the blue button to save it, or leave without saving.</div>' : '') + main,
+    '<button data-do="back" id="prevBtn"' + (p.i ? '' : ' disabled') + ' aria-label="Previous case">‹ Back</button>' +
+    '<button data-do="flag" id="flagBtn" aria-pressed="' + f + '"' + (f ? ' class="on"' : '') + '>⚑ ' + (f ? 'Flagged' : 'Flag') + '</button>' +
+    '<button data-do="all" id="allBtn">All cases</button>' +
+    '<button data-do="skip" id="skipBtn" aria-label="Next case">Next ›</button>');
+}
+function goTo(i){                                    // a position in the run; the number of cases = All cases
+  var rec = cur.rec, p = progOf(rec); if (!p || cur.re) return;
+  if (cur.view === 'case' && unsaved(p) && !leave) { leave = true; caseDock(); return; }
+  p.i = Math.max(0, Math.min(rec.n, i)); progSave(rec, p); sure2 = false; showCase(); window.scrollTo(0, 0);
+}
+function flag(){
+  var rec = cur.rec, p = progOf(rec); if (!p) return;
+  if (!p.flags) p.flags = {};
+  if (p.flags[cur.qi]) delete p.flags[cur.qi]; else p.flags[cur.qi] = 1;
+  progSave(rec, p); caseDock();
+}
+function showAll(){
+  var rec = cur.rec, p = progOf(rec), n = rec.n, a = answeredN(rec, p), left = n - a, fl = 0, exam = p.mode === 'exam';
+  cur.view = 'all'; cur.qi = -1; sel = null; leave = false;
+  setHead(modeName(p.mode) + ' · All cases', false);
+  var cells = orderOf(rec, p).map(function(qi, i){ var an = !!p.answers[qi], f = flaggedAt(p, qi); if (f) fl++;
+    return '<button class="cell' + (an ? ' an' : '') + '" data-go="' + i + '" aria-label="Case ' + (i + 1) + ', ' + (an ? 'answered' : 'not answered') + (f ? ', flagged' : '') + '">' + (i + 1) + (f ? '<i>⚑</i>' : '') + '</button>'; }).join('');
+  app.innerHTML = '<p><b id="ovN">' + a + ' of ' + n + '</b> answered' + (fl ? ' · <b>' + fl + '</b> flagged' : '') + '. Tap a case to open it.</p><div class="cells">' + cells + '</div><p class="muted small">Filled: answered. ⚑: flagged.</p>' +
+    (sure2 ? '<div class="banner ' + (left ? 'bad' : 'info') + '" id="finWarn">' + (left ? left + ' case' + (left === 1 ? ' has' : 's have') + ' no answer. ' : '') + (exam ? 'After you finish, you can’t change your answers.' : 'After you finish, you see your results.') + '</div>' : '');
+  setDock((sure2 ? '<button class="alt" data-do="nofin">Not yet</button>' : '') + '<button data-do="fin" id="finBtn">' + (sure2 ? 'Yes, finish' : exam ? 'Finish exam' : 'Finish') + '</button>');
 }
 function pick(l){
-  sel = l;
+  sel = l; leave = false;
   Array.prototype.forEach.call(document.querySelectorAll('#opts .opt'), function(b){ b.classList.toggle('sel', b.getAttribute('data-pick') === l); });
-  var s = document.getElementById('submitBtn'); if (s) s.disabled = false;
+  caseDock();
 }
 function submit(){
-  var rec = cur.rec, p = progOf(rec), r = p && (cur.re ? p.re : p), qi = cur.qi; if (!r || !sel || r.answers[qi]) return;
+  var rec = cur.rec, p = progOf(rec), r = p && (cur.re ? p.re : p), qi = cur.qi, exam = p && !cur.re && p.mode === 'exam'; if (!r || !sel || (r.answers[qi] && !exam)) return;
   r.answers[qi] = sel;
   if (cur.re && sel === rec.pack.questions[qi].answer) p.miss = missOf(rec, p).filter(function(i){ return i !== qi; });
   progSave(rec, p);
-  if (!cur.re && p.mode === 'exam') return nextCase();
+  if (exam) return goTo(p.i + 1);
   showCase();
-  var v = document.getElementById('verdict'), r = v && v.getBoundingClientRect();   // bring the verdict into view only when it is not
-  if (r && (r.top < 70 || r.bottom > innerHeight - 90) && v.scrollIntoView) v.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  var v = document.getElementById('verdict'), b = v && v.getBoundingClientRect();   // bring the verdict into view only when it is not
+  if (b && (b.top < 70 || b.bottom > innerHeight - 140) && v.scrollIntoView) v.scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 function nextCase(){
-  var rec = cur.rec, p = progOf(rec), n = rec.pack.questions.length; if (!p) return;
+  var rec = cur.rec, p = progOf(rec); if (!p) return;
   if (cur.re) return nextMistake(rec, p);
-  if (p.i < n - 1) { p.i++; progSave(rec, p); showCase(); window.scrollTo(0, 0); return; }
-  var s = 0; rec.pack.questions.forEach(function(q, i){ if (p.answers[i] === q.answer) s++; });
+  if (p.i >= rec.n - 1 && answeredN(rec, p) === rec.n) return finishRun();
+  goTo(p.i + 1);
+}
+function finish(){                                    // Finish on the All cases screen: asks once more, except in Practice with every case answered
+  var rec = cur.rec, p = progOf(rec); if (!p) return;
+  if (!sure2 && (p.mode === 'exam' || answeredN(rec, p) < rec.n)) { sure2 = true; showAll(); return; }
+  finishRun();
+}
+function finishRun(){
+  var rec = cur.rec, p = progOf(rec), s = 0; sure2 = false;
+  rec.pack.questions.forEach(function(q, i){ if (p.answers[i] === q.answer) s++; });
+  p.i = Math.min(p.i, rec.n - 1);
   p.done = true; p.score = s; p.miss = null; p.miss = missOf(rec, p); p.finishedAt = Date.now(); progSave(rec, p);
   showResults();
 }
 function retry(){
   var rec = cur.rec, p = progOf(rec), m = missOf(rec, p); if (!p || (!p.re && !m.length)) return;
-  if (!p.re) { p.miss = m; p.re = { list: m.slice(), i: 0, answers: {} }; progSave(rec, p); }
+  if (!p.re) { p.miss = m; p.re = { list: shuffleOn() ? shuffled(m) : m.slice(), i: 0, answers: {} }; progSave(rec, p); }
   cur.re = true; showCase(); window.scrollTo(0, 0);
 }
 function nextMistake(rec, p){
@@ -431,9 +500,9 @@ function showResults(){
   cur.view = 'results'; cur.qi = -1;
   setHead('Results · ' + rec.title, false);
   app.innerHTML = '<div class="card center"><div class="muted">Your score · ' + modeName(p.mode) + '</div><div class="score" id="score">' + p.score + ' / ' + n + '</div><div class="big">' + pc + '%</div></div>' + missHtml(rec, p) +
-    '<p class="muted small">Tap a case to see its answer and explanation.</p><div class="res">' + qs.map(function(q, i){
-      var mine = p.answers[i], ok = mine === q.answer, t = topicOf(q), c = conceptOf(q);
-      return '<button class="resrow" data-rev="' + i + '"><span class="n">' + (i + 1) + '</span><span class="mk ' + (ok ? 'ok' : mine ? 'no' : 'none') + '">' + (ok ? '✓' : mine ? '✗' : '–') + '</span>' +
+    '<p class="muted small">Tap a case to see its answer and explanation.</p><div class="res">' + orderOf(rec, p).map(function(qi, i){
+      var q = qs[qi], mine = p.answers[qi], ok = mine === q.answer, t = topicOf(q), c = conceptOf(q);
+      return '<button class="resrow" data-rev="' + i + '"><span class="n">' + (i + 1) + '</span><span class="mk ' + (ok ? 'ok' : mine ? 'no' : 'none') + '">' + (ok ? '✓' : mine ? '✗' : '–') + '</span>' + (flaggedAt(p, qi) ? '<span title="Flagged" aria-label="Flagged" class="fl">⚑</span>' : '') +
         '<span class="rt">' + (c ? '<b>' + esc(c) + '</b>' : '<b>Case ' + (i + 1) + '</b>') + (t.length ? '<small>' + t.map(esc).join(' › ') + '</small>' : '') +
         '<small>Your answer ' + esc(mine || '—') + ' · correct ' + esc(q.answer) + '</small></span></button>';
     }).join('') + '</div>';
@@ -443,9 +512,10 @@ function showResults(){
 function showReview(i){
   var rec = cur.rec, p = progOf(rec), qs = rec.pack.questions; if (!p) return showSet(rec);
   i = Math.max(0, Math.min(qs.length - 1, i));
-  cur.view = 'review'; cur.qi = i;
+  var qi = orderOf(rec, p)[i];
+  cur.view = 'review'; cur.qi = qi; cur.at = i;
   setHead('Review · Case ' + (i + 1) + ' of ' + qs.length, true);
-  app.innerHTML = '<div class="case"><div class="caseL">' + caseHtml(qs[i]) + '</div><div class="caseR">' + answerHtml(qs[i], p.answers[i]) + '</div></div>';
+  app.innerHTML = '<div class="case"><div class="caseL">' + caseHtml(qs[qi]) + '</div><div class="caseR">' + answerHtml(qs[qi], p.answers[qi]) + '</div></div>';
   setDock('<button class="alt" data-do="prev"' + (i === 0 ? ' disabled' : '') + '>‹ Previous</button><button class="alt" data-do="results">Results</button>' +
     (i < qs.length - 1 ? '<button data-do="nextrev" id="nextRevBtn">Next ›</button>' : ''));
   window.scrollTo(0, 0);
@@ -459,10 +529,16 @@ function act(a){
   else if (a === 'restart') { if (armed === 'restart') { armed = ''; startRun(); } else { armed = 'restart'; var b = document.getElementById('restartBtn'); if (b) b.textContent = 'Tap again to start over'; } }
   else if (a === 'submit') submit();
   else if (a === 'next') nextCase();
+  else if (a === 'back') goTo(progOf(cur.rec).i - 1);
+  else if (a === 'skip') goTo(progOf(cur.rec).i + 1);
+  else if (a === 'all') goTo(cur.rec.n);
+  else if (a === 'flag') flag();
+  else if (a === 'fin') finish();
+  else if (a === 'nofin') { sure2 = false; showAll(); }
   else if (a === 'results') showResults();
   else if (a === 'review') showReview(0);
-  else if (a === 'prev') showReview(cur.qi - 1);
-  else if (a === 'nextrev') showReview(cur.qi + 1);
+  else if (a === 'prev') showReview(cur.at - 1);
+  else if (a === 'nextrev') showReview(cur.at + 1);
   else if (a === 'again' || a === 'set') showSet(cur.rec);
   else if (a === 'retry') retry();
 }
@@ -471,15 +547,16 @@ document.addEventListener('click', function(e){
   if (t.id === 'installBtn' && installAsk) { installAsk.prompt(); installAsk = null; offlineNote(); return; }
   var z = t.closest('img[data-zoom]');
   if (z) { var o = document.createElement('div'); o.className = 'zoom'; o.innerHTML = '<img alt="" src="' + esc(z.getAttribute('src')) + '"><button class="x" aria-label="Close">✕</button>'; o.addEventListener('click', function(){ o.remove(); }); document.body.appendChild(o); return; }
-  var b = t.closest('[data-pick],[data-do],[data-course],[data-set],[data-forget],[data-rev]'); if (!b) return;
+  var b = t.closest('[data-pick],[data-do],[data-course],[data-set],[data-forget],[data-rev],[data-go]'); if (!b) return;
   if (b.hasAttribute('data-pick')) pick(b.getAttribute('data-pick'));
   else if (b.hasAttribute('data-do')) act(b.getAttribute('data-do'));
+  else if (b.hasAttribute('data-go')) goTo(+b.getAttribute('data-go'));
   else if (b.hasAttribute('data-rev')) showReview(+b.getAttribute('data-rev'));
   else if (b.hasAttribute('data-course')) { b.disabled = true; openCourse(b.getAttribute('data-course')).then(showSet, function(err){ homeMsg(err.message); }); }
   else if (b.hasAttribute('data-set')) idb.get(b.getAttribute('data-set')).then(function(r){ if (r) showSet(r); });
   else if (b.hasAttribute('data-forget')) { var k = b.getAttribute('data-forget'); idb.del(k).then(function(){ var a = progAll(); delete a[k]; store.set(PROG, a); home(); }); }
 });
-document.addEventListener('change', function(e){ if (e.target.id === 'file') { openFile(e.target.files[0]); e.target.value = ''; } });
+document.addEventListener('change', function(e){ if (e.target.name === 'order') store.set(ORDER, e.target.value); if (e.target.id === 'file') { openFile(e.target.files[0]); e.target.value = ''; } });
 document.getElementById('homeBtn').addEventListener('click', function(){ if (labOpen) closeLab(true); home(); });
 window.addEventListener('popstate', function(){
   if (labPopHandled) { labPopHandled = false; return; }             // Back only closed the lab values
@@ -489,7 +566,8 @@ document.addEventListener('keydown', function(e){                 // laptop: let
   if (labOpen || !cur || e.target.matches('input,textarea') || document.querySelector('.zoom')) return;
   var k = e.key;
   if (/^[a-hA-H]$/.test(k) && cur.view === 'case') { var b = document.querySelector('#opts [data-pick="' + k.toUpperCase() + '"]'); if (b) { e.preventDefault(); pick(k.toUpperCase()); } }
-  else if (k === 'Enter') { var d = dock.querySelector('button:not(.alt):not(:disabled)'); if (d) { e.preventDefault(); d.click(); } }
+  else if ((k === 'ArrowLeft' || k === 'ArrowRight') && cur.view === 'case') { var n = document.getElementById(k === 'ArrowLeft' ? 'prevBtn' : 'skipBtn'); if (n && !n.disabled) { e.preventDefault(); n.click(); } }
+  else if (k === 'Enter') { var d = dock.querySelector('.in:not(.navrow) button:not(.alt):not(:disabled):not(#finBtn)'); if (d) { e.preventDefault(); d.click(); } }
 });
 document.addEventListener('keydown', function(e){ if (e.key === 'Escape') { var z = document.querySelector('.zoom'); if (z) z.remove(); } });
 ['dragover', 'dragenter'].forEach(function(ev){ document.addEventListener(ev, function(e){ if (!cur && e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0) { e.preventDefault(); document.body.classList.add('over'); } }); });

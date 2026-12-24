@@ -6,7 +6,7 @@
   "description": "Live classroom quiz: phones join by QR code, anonymous voting, reveal with explanations. Static pages + PeerJS, no backend.",
   "scripts": {
     "build": "python3 tools/build_pages.py",
-    "test": "node tests/e2e.js && node tests/security.js && node tests/editor.js && node tests/audience.js && node tests/exam.js && node tests/study.js && node tests/selfpaced.js && node tests/whypics.js && node tests/connection.js && node tests/results.js && node tests/examnav.js && node tests/mistakes.js && node tests/offline.js"
+    "test": "node tests/e2e.js && node tests/security.js && node tests/editor.js && node tests/audience.js && node tests/exam.js && node tests/study.js && node tests/selfpaced.js && node tests/whypics.js && node tests/connection.js && node tests/results.js && node tests/examnav.js && node tests/mistakes.js && node tests/offline.js && node tests/studyorder.js && node tests/studynav.js"
   },
   "dependencies": {
     "peerjs": "1.5.4",
