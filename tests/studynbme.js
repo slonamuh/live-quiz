@@ -43,7 +43,7 @@ const waitHead = (p, s) => p.waitForFunction(t => document.getElementById('ht').
 
   log('The option');
   const D = await open({ viewport: { width: 1280, height: 720 } });
-  assert(await D.isVisible('#nbmeRow') && !(await D.isChecked('#nbme')) && (await D.textContent('#nbmeRow')).includes('No clock in Practice'), 'Practice offers NBME style, off at first, without a clock');
+  assert(await D.isVisible('#nbmeRow') && !(await D.isChecked('#nbme')) && (await D.textContent('#nbmeRow')).includes('no time limit'), 'Practice offers NBME style, off at first, without a clock');
   await D.check('#modeExam');
   assert(await D.isVisible('#nbmeRow') && !(await D.isChecked('#nbme')) && (await D.textContent('#nbmeRow')).includes('4:30 for this set'), 'Exam offers it with the time for this set');
   await begin(D); await item(D, 1);
@@ -74,6 +74,17 @@ const waitHead = (p, s) => p.waitForFunction(t => document.getElementById('ht').
   assert(!(await D.isVisible('.cross')) && await D.$eval('#nbMain', m => parseFloat(getComputedStyle(m).fontSize) > 22) && await tidy(D), 'Settings: larger text, and the strikeout buttons can be hidden');
   await D.click('[data-size="1"]'); await D.click('#nbStrike'); await D.keyboard.press('Escape');
 
+  log('Full screen');
+  const full = on => D.waitForFunction(on => !!document.fullscreenElement === on && document.getElementById('nbFull')?.getAttribute('aria-pressed') === String(on), on, { timeout: 5000 });
+  assert(!(await D.evaluate(() => !!document.fullscreenElement)), 'off at first');
+  await D.click('#nbFull'); await full(true); await D.click('#skipBtn'); await item(D, 2); await full(true); await D.click('#prevBtn'); await item(D, 1);
+  assert(await tidy(D), 'Full Screen opens it, and it stays from item to item');
+  await D.click('#nbPause'); await D.waitForFunction(() => !document.fullscreenElement); await D.click('#goBtn'); await item(D, 1); await full(true);
+  assert(true, 'Pause leaves it; Continue opens it again');
+  await D.evaluate(() => document.exitFullscreen()); await full(false);                          // what Esc does in a browser
+  await D.click('#nbPause'); await D.click('#goBtn'); await item(D, 1); await D.waitForTimeout(400);
+  assert(!(await D.evaluate(() => !!document.fullscreenElement)), 'after Esc it stays off');
+
   log('The clock');
   const t1 = await secs(D); await D.waitForFunction(t => { const [m, s] = document.getElementById('clock').textContent.split(':').map(Number); return m * 60 + s <= t - 2; }, t1, { timeout: 6000 });
   assert(t1 <= 270 && t1 > 200, 'the block time counts down from 4:30');
@@ -82,12 +93,21 @@ const waitHead = (p, s) => p.waitForFunction(t => document.getElementById('ht').
   await D.reload(); await D.click('#mine .setrow'); await D.waitForSelector('#inprog'); assert(await D.isChecked('#nbme'), 'the choice is remembered'); await D.click('#goBtn'); await item(D, 1);
 
   log('End Block');
+  await D.click('#nbFull'); await full(true);
   await D.keyboard.press('c'); await D.keyboard.press('ArrowRight'); await item(D, 2); await D.keyboard.press('f'); await D.click('#nbGo'); await item(D, 3);
   assert((await D.textContent('#nbGo')) === 'End Block' && await D.isDisabled('#skipBtn'), 'after the last item comes End Block');
   await D.click('#nbGo'); assert(/1 item not answered\. 1 item marked\./.test(await D.textContent('#endBox')), 'End Block says what is not answered and what is marked');
   await D.screenshot({ path: `${OUT}/63-nbme-end.png` });
   await D.click('#endBox .row [data-do="nbclose"]'); await item(D, 3); await D.keyboard.press('b'); await D.click('#nbEnd'); await D.click('#finBtn'); await D.waitForSelector('#score');
   assert((await D.textContent('#score')) === '3 / 3' && /Time used: 0:\d\d of 4:30/.test(await D.textContent('#timeUsed')) && await D.isVisible('header') && (await D.$$('.resrow .fl')).length === 1, 'then the usual results, with the time used and the marked item');
+  await D.waitForFunction(() => !document.fullscreenElement, null, { timeout: 5000 }); assert(true, 'the end also leaves full screen');
+
+  log('Where a browser has no full screen (iPhone)');
+  const I = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' })).newPage();
+  await I.addInitScript(() => Object.defineProperty(Document.prototype, 'fullscreenEnabled', { get: () => false }));
+  I.on('pageerror', e => { errors++; log('[study pageerror]', e.message); });
+  await I.goto(`${BASE}/study/`); await I.setInputFiles('#file', path.join(FIX, 'pictures.quiz.json')); await I.waitForSelector('#goBtn'); await begin(I); await item(I, 1);
+  assert(!(await I.$('#nbFull')) && await tidy(I), 'the button is not there');
 
   log('On a phone');
   const S = await open({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true, colorScheme: 'dark' });
@@ -109,7 +129,7 @@ const waitHead = (p, s) => p.waitForFunction(t => document.getElementById('ht').
   log('Practice, on a laptop');
   const P = await open({ viewport: { width: 1280, height: 720 } });
   await P.check('#nbme'); await P.click('#goBtn'); await item(P, 1);
-  assert(await tidy(P) && (await P.textContent('#nbTime')).includes('untimed') && await P.isDisabled('#nbGo') && (await P.textContent('#nbGo')) === 'Submit Answer', 'the same screen, untimed, with Submit Answer');
+  assert(await tidy(P) && /^Item Time: 0:0\dBlock Time: 0:0\d$/.test(await P.textContent('#nbTime')) && await P.isDisabled('#nbGo') && (await P.textContent('#nbGo')) === 'Submit Answer', 'the same screen, with Submit Answer; the time counts up, without a limit');
   await P.click('#opts [data-pick="A"]'); await P.click('[data-cross="B"]');
   assert(!(await saved(P)).answers[0] && (await list(P)) === '-n - -' && !(await P.$('#verdict')), 'choosing alone does not answer yet');
   await P.click('#skipBtn'); await item(P, 2); await P.click('#prevBtn'); await item(P, 1);
@@ -124,7 +144,7 @@ const waitHead = (p, s) => p.waitForFunction(t => document.getElementById('ht').
   await P.click('#goBtn'); await item(P, 3); await P.click('#nbEnd'); assert(/1 item not answered/.test(await P.textContent('#endBox')) && (await P.textContent('#endBox')).includes('you see your results'), 'End Block says what is not answered');
   await P.keyboard.press('Escape'); await P.keyboard.press('b'); await P.click('#nbGo'); await P.waitForSelector('#verdict.good'); assert((await P.textContent('#nbGo')) === 'See results', 'after the last answer: See results');
   await P.click('#nbGo'); await P.waitForSelector('#score');
-  assert((await P.textContent('#score')) === '2 / 3' && !(await P.$('#timeUsed')) && (await P.textContent('#missCard')).includes('1 case'), 'the results, without a time');
+  assert((await P.textContent('#score')) === '2 / 3' && !(await P.$('#timeUsed')) && (await P.textContent('#missCard')).includes('1 case'), 'the results, without a time limit');
 
   log('Practice, on a phone in dark mode');
   const M = await open({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true, colorScheme: 'dark' });

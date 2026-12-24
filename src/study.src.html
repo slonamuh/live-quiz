@@ -110,6 +110,14 @@ fieldset.mode input{margin-top:4px;width:18px;height:18px;flex:none}
 .resrow .rt small{color:var(--muted);font-size:.8rem}
 .resrow .fl{flex:none;order:9;color:var(--warn)}
 .err{white-space:pre-line}
+/* Practice: the time for this case and for the whole set, in a second line of the header */
+header{flex-wrap:wrap}
+.times{flex:0 0 100%;display:flex;justify-content:space-between;gap:12px;font-size:.88rem;color:var(--muted);margin-top:-4px}
+.times[hidden]{display:none}
+.times b{color:var(--ink);font-variant-numeric:tabular-nums}
+body.timed #verdict{scroll-margin-top:112px}
+.resrow .tm{flex:none;order:10;color:var(--muted);font-size:.88rem;font-variant-numeric:tabular-nums}
+@media (min-width: 1000px){ body.timed .case .caseR{top:6.2rem} }
 /* NBME style: its own full screen, laid out like the test software of the real exams (always light, like the original) */
 fieldset.mode label.sub{border-top:1px dashed var(--line)}
 body.nb{overflow:hidden;--bar:#004976;--bg:#fff;--panel:#fff;--ink:#000;--muted:#4a4f57;--line:#c4c9d0;--accent:#0a5c96;--accent-soft:#d8deee;--accent-ink:#fff;--soft:#eceff4;--good:#16804a;--good-soft:#d7efe0;--bad:#b93a27;--bad-soft:#f6ddd8;color-scheme:light}
@@ -124,7 +132,7 @@ body.nb .wrap{position:fixed;inset:0;max-width:none;margin:0;padding:0;display:g
 .nbbar .grp{display:flex;align-items:center;gap:2px}
 .nbbar .nbinfo,.nbtime{border:1px solid #fff;border-radius:0;padding:4px 12px;font:14px/1.35 Verdana,Arial,sans-serif;text-align:center;display:block;min-height:0}
 .nbbar .nbinfo{pointer-events:none}
-.nbinfo span{display:block}
+.nbinfo span,.nbtime .ln{display:block}
 .nbtime{font-variant-numeric:tabular-nums;text-align:left}
 .nbtime.low{background:#b3261e}
 .nbpos{min-width:4.2rem;text-align:center}
@@ -201,7 +209,7 @@ body.nb .labsheet{top:var(--nbt,64px) !important;bottom:var(--nbb,64px);left:aut
   .nbbar.t .tools{flex:1 0 100%;justify-content:space-between}
   .nbbar .nbinfo{pointer-events:auto;font-size:13px;padding:6px 10px}
   .nbtime{font-size:12.5px;padding:4px 8px}
-  .nbtime span{display:block}
+  .nbtime > span{display:block}
   .nbpos{display:none}
   .nblist{display:none}
   .nblist.open{display:block;position:fixed;z-index:33;left:0;top:0;bottom:0;width:11rem;background:#fff;box-shadow:0 0 0 100vmax rgba(0,0,0,.45);padding-top:env(safe-area-inset-top)}
@@ -217,7 +225,7 @@ body.nb .labsheet{top:var(--nbt,64px) !important;bottom:var(--nbb,64px);left:aut
 </style>
 </head>
 <body>
-<header><button class="homebtn" id="homeBtn" type="button" hidden>☰ Sets</button><span class="t" id="ht">Self-study</span><button class="labbtn" id="labBtn" type="button" hidden aria-expanded="false">Labs</button></header>
+<header><button class="homebtn" id="homeBtn" type="button" hidden>☰ Sets</button><span class="t" id="ht">Self-study</span><button class="labbtn" id="labBtn" type="button" hidden aria-expanded="false">Labs</button><div class="times" id="times" role="timer" hidden></div></header>
 <div class="labsheet" id="lab" hidden role="dialog" aria-label="Laboratory reference values"></div>
 <main class="wrap" id="app"></main>
 <div class="dock" id="dock" hidden></div>
@@ -313,19 +321,41 @@ function two(n){ return (n < 10 ? '0' : '') + n; }
 function timeText(ms, up){ var s = up ? Math.ceil(ms / 1000) : Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + two(m) : m) + ':' + two(s % 60); }
 function drawClock(){                                  // also switches the NBME screen on and off
   var p = cur && !cur.re && cur.view === 'case' ? progOf(cur.rec) : null, on = isNbme(p) && !p.done, el = document.getElementById('nbTime');
-  document.body.classList.toggle('nb', on); if (!on) document.getElementById('nbPanel').innerHTML = '';
+  drawTimes(); document.body.classList.toggle('nb', on); if (!on) { document.getElementById('nbPanel').innerHTML = ''; setFull(false); }
   if (!on || !el) return;
-  if (!timed(p)) { el.innerHTML = '<span>Block Time Remaining: </span><span>untimed</span>'; return; }
+  if (!timed(p)) { el.innerHTML = '<span class="ln">Item Time: <b id="caseTime">' + timeText(caseMs(p, cur.qi)) + '</b></span><span class="ln">Block Time: <b id="setTime">' + timeText(p.total || 0) + '</b></span>'; return; }
   el.innerHTML = '<span>Block Time Remaining: </span><span id="clock">' + timeText(leftOf(p), true) + '</span>';
   el.classList.toggle('low', leftOf(p) <= Math.min(300000, p.limit / 5));     // the last 5 minutes, or the last fifth of a short set
 }
+/* Practice counts up, without a limit: p.t[case] is the time until the answer was submitted, p.total the time in the whole set,
+   reading the explanations included. Both are in ms and stop while the set is not on the screen. */
+function caseMs(p, qi){ return p.t && p.t[qi] || 0; }
+function drawTimes(){                                  // the normal screen; the exam screen shows them in its own bar
+  var el = document.getElementById('times'), p = cur && !cur.re && (cur.view === 'case' || cur.view === 'all') ? progOf(cur.rec) : null, on = !!p && p.mode === 'practice' && !p.done && !isNbme(p);
+  el.hidden = !on; document.body.classList.toggle('timed', on); if (!on) return;
+  el.innerHTML = (cur.view === 'case' ? '<span>This case <b id="caseTime">' + timeText(caseMs(p, cur.qi)) + '</b></span>' : '<span></span>') + '<span>Whole set <b id="setTime">' + timeText(p.total || 0) + '</b></span>';
+}
+function timesHtml(p){                                 // for the results
+  if (p.mode !== 'practice' || !p.total) return '';
+  var a = Object.keys(p.answers).map(function(i){ return caseMs(p, i); }).filter(Boolean), sum = a.reduce(function(x, y){ return x + y; }, 0);
+  return '<div class="muted" id="timeTotal">Total time ' + timeText(p.total) + (a.length ? ' · average ' + timeText(sum / a.length) + ' a case' : '') + '</div>';
+}
 var lastTick = performance.now();
-setInterval(function(){
+function countTime(){                                  // adds the time since the last call to the run on the screen; returns that run
   var now = performance.now(), dt = Math.min(now - lastTick, 5000); lastTick = now;      // at most 5 s at once: a computer that slept costs no time
-  if (document.hidden || !document.body.classList.contains('nb') || !cur) return;
-  var rec = cur.rec, p = progOf(rec); if (!timed(p) || p.done) return;
-  p.used = Math.min(p.limit, (p.used || 0) + dt); progSave(rec, p); drawClock();
-  if (p.used >= p.limit) { var z = document.querySelector('.zoom'); if (z) z.remove(); finishRun(); }
+  if (document.hidden || !cur || cur.re || (cur.view !== 'case' && cur.view !== 'all')) return null;
+  var rec = cur.rec, p = progOf(rec); if (!p || p.done) return null;
+  if (timed(p)) p.used = Math.min(p.limit, (p.used || 0) + dt);
+  else if (p.mode === 'practice') {
+    p.total = (p.total || 0) + dt;
+    if (cur.view === 'case' && !p.answers[cur.qi]) { if (!p.t) p.t = {}; p.t[cur.qi] = caseMs(p, cur.qi) + dt; }
+  } else return null;
+  progSave(rec, p); return p;
+}
+setInterval(function(){
+  var p = countTime(); if (!p) return;
+  drawClock();
+  if (timed(p) && p.used >= p.limit) { var z = document.querySelector('.zoom'); if (z) z.remove(); finishRun(); }
 }, 1000);
 document.addEventListener('visibilitychange', function(){ lastTick = performance.now(); });
 
@@ -521,7 +551,7 @@ function showSet(rec){
     : '<button data-do="start" id="goBtn">Start</button>');
   window.scrollTo(0, 0);
 }
-function nbmeTime(mode, n){ return mode === 'exam' ? 'With a clock: ' + timeText(n * CASE_MS) + ' for this set (1½ minutes a case). The clock stops while you are away.' : 'No clock in Practice.'; }
+function nbmeTime(mode, n){ return mode === 'exam' ? 'With a clock: ' + timeText(n * CASE_MS) + ' for this set (1½ minutes a case). The clock stops while you are away.' : 'In Practice there is no time limit.'; }
 function chosenMode(){ var r = document.querySelector('input[name="mode"]:checked'); return r && r.value === 'exam' ? 'exam' : 'practice'; }
 function startRun(){
   var mode = chosenMode(); store.set(MODE, mode);
@@ -557,7 +587,20 @@ function showCase(){
 }
 /* ---------- Exam, NBME style: the screen ---------- */
 var LOOK = 'livequiz-study-nbme-look', nbOpen = '', listOpen = false;      // nbOpen: the panel on the screen: notes, calc, set or end
-function look(){ var l = store.get(LOOK) || {}; return { size: +l.size || 1, strike: l.strike !== false }; }
+function look(){ var l = store.get(LOOK) || {}; return { size: +l.size || 1, strike: l.strike !== false, full: l.full === true }; }
+/* Full screen: only while the exam screen is open. The choice is remembered, so the next Start or Continue opens it again
+   (a browser allows it only right after a click). Leaving it with Esc counts as switching it off. iPhones do not offer it. */
+function fullOk(){ return !!(document.fullscreenEnabled && document.documentElement.requestFullscreen); }
+function setFull(on){
+  if (!fullOk() || on === !!document.fullscreenElement) return;
+  var r = on ? document.documentElement.requestFullscreen() : document.exitFullscreen(); if (r && r.catch) r.catch(function(){});
+}
+function keepFull(on){ var l = look(); l.full = on; store.set(LOOK, l); }
+function drawFull(){ var b = document.getElementById('nbFull'); if (b) { var on = !!document.fullscreenElement; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.title = on ? 'Leave full screen (Esc)' : 'Full screen'; } }
+document.addEventListener('fullscreenchange', function(){
+  if (document.body.classList.contains('nb')) keepFull(!!document.fullscreenElement);
+  drawFull();
+});
 function applyLook(){ var l = look(); document.body.style.setProperty('--nbs', l.size); document.body.classList.toggle('nostrike', !l.strike); }
 var ICON = (function(){
   function svg(inner, c){ return '<svg viewBox="0 0 24 24" aria-hidden="true"' + (c ? ' class="' + c + '"' : '') + '>' + inner + '</svg>'; }
@@ -568,6 +611,7 @@ var ICON = (function(){
     lab: tile('<path d="M10 5h4M11 5v5l-4 7.5A1 1 0 0 0 8 19h8a1 1 0 0 0 1-1.5L13 10V5"/><path d="M9 15h6"/>'),
     note: tile('<path d="M6 18l1-4 8.5-8.5 3 3L10 17z"/>'),
     calc: tile('<rect x="6.5" y="4.5" width="11" height="15" rx="1"/><path d="M9 8h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01"/>'),
+    full: tile('<path d="M9 5H5v4M15 5h4v4M9 19H5v-4M15 19h4v-4"/>'),
     set: tile('<path d="M5 8h14M5 12h14M5 16h14"/><path d="M9 6.5v3M15 10.5v3M8 14.5v3"/>'),
     pause: svg('<circle cx="12" cy="12" r="11" fill="#fff"/><path d="M9.5 8v8M14.5 8v8" stroke="#111" stroke-width="2.5" stroke-linecap="round"/>'),
     end: svg('<path d="M8 1.5h8L22.5 8v8L16 22.5H8L1.5 16V8z" fill="#d3261b" stroke="#fff" stroke-width="1.5"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>'),
@@ -585,12 +629,12 @@ function nbDraw(q, p, n){
     '<nav class="nblist" id="rail" aria-label="Question status"></nav>' +
     '<div class="nbbar t"><button type="button" class="nbinfo" data-do="list" id="nbInfo"><span>Item: ' + at + ' of ' + n + '</span><span>Block: 1 of 1</span></button>' +
       '<div class="grp">' + tool('prevBtn', 'back', ICON.prev, 'Previous', at === 1) + '<span class="nbpos">' + at + ' / ' + n + '</span>' + tool('skipBtn', 'skip', ICON.next, 'Next', at === n) + '</div>' +
-      '<div class="grp tools">' + tool('nbLab', 'nblab', ICON.lab, 'Lab Values') + tool('nbNotes', 'nbnotes', ICON.note, 'Notes') + tool('nbCalc', 'nbcalc', ICON.calc, 'Calculator') + tool('nbSet', 'nbset', ICON.set, 'Settings') + '</div></div>' +
+      '<div class="grp tools">' + tool('nbLab', 'nblab', ICON.lab, 'Lab Values') + tool('nbNotes', 'nbnotes', ICON.note, 'Notes') + tool('nbCalc', 'nbcalc', ICON.calc, 'Calculator') + (fullOk() ? tool('nbFull', 'nbfull', ICON.full, 'Full Screen') : '') + tool('nbSet', 'nbset', ICON.set, 'Settings') + '</div></div>' +
     '<div class="nbmain" id="nbMain"><label class="nbmark"><input type="checkbox" id="nbMark">' + ICON.flag + 'Mark Question</label>' +
       '<div class="nbcase' + (pic ? ' pic' : '') + '">' + pic + '<div><div class="stem" id="nbText">' + stem + '</div><div id="nbArea">' + nbArea(q, p) + '</div></div></div></div>' +
     '<div class="nbbar b"><div class="nbtime" id="nbTime" role="timer"></div>' + tool('nbPause', 'nbpause', ICON.pause, 'Pause') + tool('nbEnd', 'nbend', ICON.end, 'End Block') + '</div>';
   setDock(''); setHead('Case ' + at + ' of ' + n, true);
-  drawMarks(p); nbStatus(); nbPanel();
+  drawMarks(p); nbStatus(); nbPanel(); drawFull();
   var now = document.querySelector('#rail .now'), rail = now.parentNode; rail.scrollTop = now.offsetTop - rail.clientHeight / 2;
   var bars = document.querySelectorAll('.nbbar'); document.body.style.setProperty('--nbt', bars[0].offsetHeight + 'px'); document.body.style.setProperty('--nbb', bars[1].offsetHeight + 'px');
 }
@@ -705,6 +749,7 @@ function caseDock(){                                 // the buttons under a case
     '<button data-do="skip" id="skipBtn" aria-label="Next case">Next ›</button>');
 }
 function goTo(i){                                    // a position in the run; the number of cases = All cases
+  countTime();
   var rec = cur.rec, p = progOf(rec); if (!p || cur.re) return;
   if (cur.view === 'case' && unsaved(p) && !leave) { leave = true; caseDock(); return; }
   p.i = Math.max(0, Math.min(isNbme(p) ? rec.n - 1 : rec.n, i)); progSave(rec, p); sure2 = false; showCase(); window.scrollTo(0, 0);
@@ -732,6 +777,7 @@ function pick(l){
   caseDock();
 }
 function submit(){
+  countTime();
   var rec = cur.rec, p = progOf(rec), r = p && (cur.re ? p.re : p), qi = cur.qi, exam = p && !cur.re && p.mode === 'exam'; if (!r || !sel || (r.answers[qi] && !exam)) return;
   r.answers[qi] = sel;
   if (cur.re && sel === rec.pack.questions[qi].answer) p.miss = missOf(rec, p).filter(function(i){ return i !== qi; });
@@ -739,8 +785,9 @@ function submit(){
   if (exam) return goTo(p.i + 1);
   if (!cur.re && isNbme(p)) { if (p.pick) { delete p.pick[qi]; progSave(rec, p); } document.getElementById('nbArea').innerHTML = nbArea(rec.pack.questions[qi], p); nbStatus(); document.getElementById('nbGo').focus({ preventScroll: true }); }
   else showCase();
+  drawClock();
   var v = document.getElementById('verdict'), b = v && v.getBoundingClientRect();   // bring the verdict into view only when it is not
-  if (b && (b.top < 70 || b.bottom > innerHeight - 140) && v.scrollIntoView) v.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  if (b && (b.top < Math.max(70, document.querySelector('header').offsetHeight + 6) || b.bottom > innerHeight - 140) && v.scrollIntoView) v.scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 function nextCase(){
   var rec = cur.rec, p = progOf(rec); if (!p) return;
@@ -781,12 +828,12 @@ function showResults(){
   var qs = rec.pack.questions, n = qs.length, pc = Math.round(p.score * 100 / n);
   cur.view = 'results'; cur.qi = -1;
   setHead('Results · ' + rec.title, false);
-  app.innerHTML = '<div class="card center"><div class="muted">Your score · ' + runName(p) + '</div><div class="score" id="score">' + p.score + ' / ' + n + '</div><div class="big">' + pc + '%</div>' + (timed(p) ? '<div class="muted" id="timeUsed">' + (leftOf(p) ? 'Time used: ' + timeText(p.used || 0) + ' of ' + timeText(p.limit) : 'The time ran out (' + timeText(p.limit) + ').') + '</div>' : '') + '</div>' + missHtml(rec, p) +
+  app.innerHTML = '<div class="card center"><div class="muted">Your score · ' + runName(p) + '</div><div class="score" id="score">' + p.score + ' / ' + n + '</div><div class="big">' + pc + '%</div>' + (timed(p) ? '<div class="muted" id="timeUsed">' + (leftOf(p) ? 'Time used: ' + timeText(p.used || 0) + ' of ' + timeText(p.limit) : 'The time ran out (' + timeText(p.limit) + ').') + '</div>' : '') + timesHtml(p) + '</div>' + missHtml(rec, p) +
     '<p class="muted small">Tap a case to see its answer and explanation.</p><div class="res">' + orderOf(rec, p).map(function(qi, i){
       var q = qs[qi], mine = p.answers[qi], ok = mine === q.answer, t = topicOf(q), c = conceptOf(q);
       return '<button class="resrow" data-rev="' + i + '"><span class="n">' + (i + 1) + '</span><span class="mk ' + (ok ? 'ok' : mine ? 'no' : 'none') + '">' + (ok ? '✓' : mine ? '✗' : '–') + '</span>' + (flaggedAt(p, qi) ? '<span title="Flagged" aria-label="Flagged" class="fl">⚑</span>' : '') +
         '<span class="rt">' + (c ? '<b>' + esc(c) + '</b>' : '<b>Case ' + (i + 1) + '</b>') + (t.length ? '<small>' + t.map(esc).join(' › ') + '</small>' : '') +
-        '<small>Your answer ' + esc(mine || '—') + ' · correct ' + esc(q.answer) + '</small></span></button>';
+        '<small>Your answer ' + esc(mine || '—') + ' · correct ' + esc(q.answer) + '</small></span>' + (p.mode === 'practice' && caseMs(p, qi) ? '<span class="tm" title="Time for this case">' + timeText(caseMs(p, qi)) + '</span>' : '') + '</button>';
     }).join('') + '</div>';
   setDock((p.mode === 'exam' ? '<button data-do="review" id="reviewBtn">Review answers</button>' : '') + '<button class="alt" data-do="again" id="againBtn">Try again</button>');
   window.scrollTo(0, 0);
@@ -806,6 +853,12 @@ function showReview(i){
 /* ---------- input ---------- */
 function act(a){
   if (!cur) return;
+  countTime();
+  var was = document.body.classList.contains('nb');
+  act1(a);
+  if (!was && document.body.classList.contains('nb') && look().full) setFull(true);
+}
+function act1(a){
   if (a === 'start') startRun();
   else if (a === 'continue') showCase();
   else if (a === 'restart') { if (armed === 'restart') { armed = ''; startRun(); } else { armed = 'restart'; var b = document.getElementById('restartBtn'); if (b) b.textContent = 'Tap again to start over'; } }
@@ -828,6 +881,7 @@ function act(a){
   else if (a === 'nbnotes') nbToggle('notes');
   else if (a === 'nbcalc') nbToggle('calc');
   else if (a === 'nbset') nbToggle('set');
+  else if (a === 'nbfull') setFull(!document.fullscreenElement);
   else if (a === 'nbclose') { nbOpen = ''; nbPanel(); }
   else if (a === 'nbdelnote') { saveNote(''); nbOpen = ''; nbPanel(); }
   else if (a === 'nbstrike') { var lk = look(); lk.strike = !lk.strike; store.set(LOOK, lk); applyLook(); nbPanel(); }
