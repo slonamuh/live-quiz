@@ -120,7 +120,7 @@ body.timed #verdict{scroll-margin-top:112px}
 @media (min-width: 1000px){ body.timed .case .caseR{top:6.2rem} }
 /* NBME style: its own full screen, laid out like the test software of the real exams (always light, like the original) */
 fieldset.mode label.sub{border-top:1px dashed var(--line)}
-body.nb{overflow:hidden;--bar:#004976;--bg:#fff;--panel:#fff;--ink:#000;--muted:#4a4f57;--line:#c4c9d0;--accent:#0a5c96;--accent-soft:#d8deee;--accent-ink:#fff;--soft:#eceff4;--good:#16804a;--good-soft:#d7efe0;--bad:#b93a27;--bad-soft:#f6ddd8;color-scheme:light}
+body.nb{overflow:hidden;--bar:#004976;--bg:#fff;--panel:#fff;--ink:#000;--muted:#4a4f57;--line:#c4c9d0;--accent:#0a5c96;--accent-soft:#d8deee;--accent-ink:#fff;--soft:#eceff4;--good:#127040;--good-soft:#d7efe0;--bad:#b03320;--bad-soft:#f6ddd8;color-scheme:light}
 body.nb > header,body.nb > .dock{display:none}
 body.nb .wrap{position:fixed;inset:0;max-width:none;margin:0;padding:0;display:grid;grid-template:auto minmax(0,1fr) auto / 6.2rem minmax(0,1fr);background:#fff;color:#000;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.4}
 .nbbar{grid-column:2;background:var(--bar);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px;font-family:Verdana,Arial,sans-serif;font-size:14px}
@@ -169,7 +169,8 @@ body.nb .wrap{position:fixed;inset:0;max-width:none;margin:0;padding:0;display:g
 .nbopts .out .x{text-decoration:line-through;color:#4a4f57}
 .nbopts .cross{flex:none;min-width:40px;border:0;background:none;color:#333;font:13px Arial,sans-serif;text-decoration:line-through;cursor:pointer}
 .nbopts .cross:hover{background:var(--soft)}
-.nbopts .cross:disabled,.nbopts .out .cross{color:#a3a8af}
+.nbopts .out .cross{color:#686e78}
+.nbopts .cross:disabled{color:#a3a8af}
 .nbopts .cross:disabled{cursor:default}
 body.nostrike .nbopts .cross{display:none}
 .nbopts .opt:disabled{cursor:default}
