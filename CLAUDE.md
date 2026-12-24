@@ -34,7 +34,7 @@ Before changing how the pages talk to each other, read `docs/developer.md`. The 
 
 - `tools/build_pages.py` also writes `presenter.html` (a forwarder for the old address), `sets/index.json` and `study/manifest.webmanifest`. The built pages are committed because GitHub Pages serves them; VS Code shows them as read-only.
 - `tools/make_pack.py` checks quiz files and embeds pictures.
-- `tests/*.js` are Playwright tests driving a player and simulated phones; `tests/make_fixtures.py` rebuilds the fixtures.
+- `tests/*.js` are the regression tests, mostly Playwright driving a player and simulated phones (`run.js` runs them, `repo.js` checks the built pages and quiz files); `tests/make_fixtures.py` rebuilds the fixtures.
 
 ## Commands
 
@@ -44,11 +44,12 @@ npx playwright install chromium          # once, for the tests
 python3 -m pip install --user pillow     # once, for tests/editor.js (picture checks)
 
 npm run build                            # src → built pages, node --check on every script, leak scan
-npm test                                 # all 15 suites, about 2–3 minutes; screenshots go to tests/output/
-node tests/study.js                      # one suite
+npm test                                 # the regression tests: all suites in tests/, about 1 minute; logs and screenshots go to tests/output/
+npm test -- study exam                   # only these suites
 ```
 
-- The tests start their own PeerJS relay on 127.0.0.1:9000 and a static server on 127.0.0.1:8080, so nothing else may use those ports while they run.
+- `tests/run.js` runs a few suites side by side and gives each its own ports. A suite started alone (`node tests/study.js`) uses 127.0.0.1:9000 (relay) and 127.0.0.1:8080 (pages).
+- GitHub runs the same tests on every pull request and on `main` (`.github/workflows/tests.yml`). A new file `tests/<name>.js` is picked up by itself. Never weaken or skip a test to make a pull request pass; fix the cause.
 - To look at the pages, run `python3 -m http.server 8000 --bind 127.0.0.1` (VS Code task *Preview pages*) and open http://127.0.0.1:8000/.
 
 ## Making a change

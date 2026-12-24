@@ -131,10 +131,17 @@ The build also inlines the shared parts from `src/shared/` at their `/*__NAME__*
 
 ```bash
 npx playwright install chromium   # once
-npm test                          # tests/e2e.js, tests/security.js, tests/editor.js, then tests/audience.js; screenshots in tests/output/
+npm test                          # every suite in tests/; logs and screenshots in tests/output/
+npm test -- study exam            # only these suites
 ```
 
-The test starts its own PeerJS relay on 127.0.0.1:9000 and a static server on 127.0.0.1:8080, then drives one presenter and up to four phones (light and dark mode) through two packs from `tests/fixtures/`. It covers: the old `presenter.html` address and an old student link forwarding to the right pages; an old remembered phone page address moved to `join/`; rejecting bad files; auto-close; hidden results while voting; revote; reveal; phone reload; presenter reload and resume; private scores; CSV export; pictures, including a late joiner; 4 and 6 options; missing explanations; recent quizzes; and the timer. Regenerate the placeholder fixtures with `python3 tests/make_fixtures.py`.
+`tests/run.js` runs every `tests/*.js`, up to four side by side (`LQ_JOBS=1` for one at a time), and gives each its own ports in `LQ_WEB_PORT` and `LQ_RELAY_PORT`. A suite started alone uses 8080 and 9000. A suite fails if it ends with an error, checks nothing, or takes more than 5 minutes. To add one, create `tests/<name>.js`; it does not have to be listed anywhere.
+
+**On GitHub** the same tests run on every pull request, and on `main` after a merge (`.github/workflows/tests.yml`). The result shows at the bottom of the pull request. When a run fails, its page has the names of the failed suites and, for 7 days, their logs and screenshots (*Artifacts → test-output*).
+
+`tests/repo.js` builds the pages in a temporary copy and compares them with the committed ones (the date in the version label may differ), and checks that quiz files are only in `sets/` and `tests/fixtures/`. `tests/pages.js` opens every page on a phone, a laptop and a projector size, checks that nothing is loaded from other sites, and continues self-study runs saved by version 24.
+
+`tests/e2e.js` starts its own PeerJS relay and a static server, then drives one presenter and up to four phones (light and dark mode) through two packs from `tests/fixtures/`. It covers: the old `presenter.html` address and an old student link forwarding to the right pages; an old remembered phone page address moved to `join/`; rejecting bad files; auto-close; hidden results while voting; revote; reveal; phone reload; presenter reload and resume; private scores; CSV export; pictures, including a late joiner; 4 and 6 options; missing explanations; recent quizzes; and the timer. Regenerate the placeholder fixtures with `python3 tests/make_fixtures.py`.
 
 `tests/security.js` replays the attacks from the security review and checks that they fail: one connection posing as 50 students; a fake screen that claims the session code after the player closes (sending nothing, then its own key); the player recovering with *Move to a new code*; typed joins with a right, wrong and missing check code; a screen with a valid key sending markup, a bad answer letter, a picture with the wrong hash, a replayed and a wrongly signed message; and a relay address planted in the link.
 

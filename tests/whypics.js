@@ -10,8 +10,9 @@ const fs = require('fs'), path = require('path'), http = require('http');
 const ROOT = path.join(__dirname, '..');
 const FIX = path.join(__dirname, 'fixtures');
 const OUT = path.join(__dirname, 'output'); fs.mkdirSync(OUT, { recursive: true });
-const BASE = 'http://127.0.0.1:8080';
-const PQ = 'ph=127.0.0.1&pp=9000&ps=0';
+const WEB = process.env.LQ_WEB_PORT || '8080', RELAY_PORT = process.env.LQ_RELAY_PORT || '9000';      // tests/run.js gives each suite its own
+const BASE = `http://127.0.0.1:${WEB}`;
+const PQ = `ph=127.0.0.1&pp=${RELAY_PORT}&ps=0`;
 const FILE = path.join(FIX, 'why-pictures.quiz.json');
 const PACK = JSON.parse(fs.readFileSync(FILE, 'utf-8'));          // case 1: answer C, pictures for A (with caption) and D
 const log = (...a) => console.log(...a);
@@ -29,9 +30,9 @@ const whyPics = (pg, sel) => pg.$$eval(sel, lis => lis.map(li => {
 }));
 
 (async () => {
-  start(process.execPath, [path.join(ROOT, 'node_modules/peer/dist/bin/peerjs.js'), '--port', '9000', '--host', '127.0.0.1', '--path', '/']);
-  start('python3', ['-m', 'http.server', '8080', '--bind', '127.0.0.1', '--directory', ROOT]);
-  await waitUp('http://127.0.0.1:9000/'); await waitUp(BASE + '/join/');
+  start(process.execPath, [path.join(ROOT, 'node_modules/peer/dist/bin/peerjs.js'), '--port', RELAY_PORT, '--host', '127.0.0.1', '--path', '/']);
+  start('python3', ['-m', 'http.server', WEB, '--bind', '127.0.0.1', '--directory', ROOT]);
+  await waitUp(`http://127.0.0.1:${RELAY_PORT}/`); await waitUp(BASE + '/join/');
   const browser = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
 
   log('Self-study');
