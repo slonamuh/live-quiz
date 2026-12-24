@@ -1,4 +1,4 @@
-// Self-study: an Exam in NBME style (the exam screen: clock, item list, mark, strikeout, highlight, notes, calculator, End Block).
+// Self-study: NBME style, in Exam and in Practice (the exam screen: clock, item list, mark, strikeout, highlight, notes, calculator, End Block).
 //
 //   npm test        (or: node tests/studynbme.js; screenshots go to tests/output/)
 const { chromium } = require('playwright');
@@ -43,9 +43,9 @@ const waitHead = (p, s) => p.waitForFunction(t => document.getElementById('ht').
 
   log('The option');
   const D = await open({ viewport: { width: 1280, height: 720 } });
-  assert(!(await D.isVisible('#nbmeRow')), 'Practice has no NBME style');
+  assert(await D.isVisible('#nbmeRow') && !(await D.isChecked('#nbme')) && (await D.textContent('#nbmeRow')).includes('No clock in Practice'), 'Practice offers NBME style, off at first, without a clock');
   await D.check('#modeExam');
-  assert(await D.isVisible('#nbmeRow') && !(await D.isChecked('#nbme')) && (await D.textContent('#nbmeRow')).includes('4:30 for this set'), 'Exam offers it, off at first, with the time for this set');
+  assert(await D.isVisible('#nbmeRow') && !(await D.isChecked('#nbme')) && (await D.textContent('#nbmeRow')).includes('4:30 for this set'), 'Exam offers it with the time for this set');
   await begin(D); await item(D, 1);
 
   log('The exam screen on a laptop');
@@ -105,6 +105,32 @@ const waitHead = (p, s) => p.waitForFunction(t => document.getElementById('ht').
   assert((await S.textContent('#score')) === '1 / 3' && (await S.textContent('#timeUsed')).includes('The time ran out (4:30)') && !(await S.isVisible('#lab')) && await S.evaluate(() => !document.body.classList.contains('nb') && document.body.style.overflow === ''), 'when the time is up the exam ends by itself and what was answered counts');
   assert((await S.$$('.mk.none')).length === 2 && (await S.textContent('#missCard')).includes('2 cases'), 'items without an answer count as ones to practise');
   await S.click('#retryBtn'); await waitHead(S, 'My mistakes'); assert(!(await S.$('#clock')) && !!(await S.$('#submitBtn')), 'practising mistakes looks as always');
+
+  log('Practice, on a laptop');
+  const P = await open({ viewport: { width: 1280, height: 720 } });
+  await P.check('#nbme'); await P.click('#goBtn'); await item(P, 1);
+  assert(await tidy(P) && (await P.textContent('#nbTime')).includes('untimed') && await P.isDisabled('#nbGo') && (await P.textContent('#nbGo')) === 'Submit Answer', 'the same screen, untimed, with Submit Answer');
+  await P.click('#opts [data-pick="A"]'); await P.click('[data-cross="B"]');
+  assert(!(await saved(P)).answers[0] && (await list(P)) === '-n - -' && !(await P.$('#verdict')), 'choosing alone does not answer yet');
+  await P.click('#skipBtn'); await item(P, 2); await P.click('#prevBtn'); await item(P, 1);
+  assert(!!(await P.$('.opt.sel[data-l="A"]')) && await P.isEnabled('#nbGo'), 'the choice is still there after moving away');
+  await P.click('#nbGo'); await P.waitForSelector('#verdict.bad');
+  assert(!!(await P.$('.opt.wrong[data-l="A"]')) && !!(await P.$('.opt.correct[data-l="C"]')) && await P.isVisible('.explain') && (await list(P)) === 'an - -', 'Submit Answer shows right and wrong, and the explanation');
+  await P.screenshot({ path: `${OUT}/64-nbme-practice.png` });
+  await P.keyboard.press('c'); assert((await saved(P)).answers[0] === 'A' && await P.isDisabled('#opts [data-pick="C"]') && await P.isDisabled('[data-cross="B"]'), 'a shown answer is final');
+  await P.keyboard.press('Enter'); await item(P, 2); await P.keyboard.press('f'); await P.keyboard.press('Enter'); await P.waitForSelector('#verdict.good'); await P.keyboard.press('Enter'); await item(P, 3);
+  assert(true, 'letters and Enter are enough: choose, submit, go on');
+  await P.click('#nbPause'); await P.waitForSelector('#inprog'); assert(/Practice · NBME style$/.test((await P.textContent('#inprog')).trim()), 'Pause leaves it; it can be continued');
+  await P.click('#goBtn'); await item(P, 3); await P.click('#nbEnd'); assert(/1 item not answered/.test(await P.textContent('#endBox')) && (await P.textContent('#endBox')).includes('you see your results'), 'End Block says what is not answered');
+  await P.keyboard.press('Escape'); await P.keyboard.press('b'); await P.click('#nbGo'); await P.waitForSelector('#verdict.good'); assert((await P.textContent('#nbGo')) === 'See results', 'after the last answer: See results');
+  await P.click('#nbGo'); await P.waitForSelector('#score');
+  assert((await P.textContent('#score')) === '2 / 3' && !(await P.$('#timeUsed')) && (await P.textContent('#missCard')).includes('1 case'), 'the results, without a time');
+
+  log('Practice, on a phone in dark mode');
+  const M = await open({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true, colorScheme: 'dark' });
+  await M.check('#nbme'); await M.click('#goBtn'); await item(M, 1); await M.click('#opts [data-pick="C"]'); await M.click('#nbGo'); await M.waitForSelector('#verdict.good'); await M.waitForTimeout(600);
+  assert(await tidy(M) && await M.evaluate(() => { const v = document.getElementById('verdict').getBoundingClientRect(), m = document.getElementById('nbMain').getBoundingClientRect(); return v.top >= m.top - 1 && v.bottom <= m.bottom + 1 && getComputedStyle(document.querySelector('.explain')).backgroundColor === 'rgb(255, 255, 255)'; }), 'the answer comes into view; everything fits and is light');
+  await M.screenshot({ path: `${OUT}/65-nbme-practice-phone.png` });
 
   log('A run started with the first NBME style (24 December), left on All cases');
   await S.evaluate(k => { const a = JSON.parse(localStorage.getItem(k)), id = Object.keys(a)[0]; a[id] = { ver: a[id].ver, startedAt: Date.now(), mode: 'exam', i: 3, answers: { 0: 'C', 1: 'A' }, out: { 1: { B: 1 } }, done: false, miss: null, limit: 270000, used: 9000 }; localStorage.setItem(k, JSON.stringify(a)); }, KEY);
