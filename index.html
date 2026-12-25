@@ -20,8 +20,8 @@
   --track:#efede8;           /* empty part of a bar */
   --accent:#2350b8; --accent-soft:#dbe4f8;
   --accent-ink:#ffffff;      /* text on a solid accent, green or red fill */
-  --good:#16804a; --good-soft:#d7efe0; --bad:#b93a27; --bad-soft:#f6ddd8;
-  --warn:#a86a10; --warn-soft:#fbe9c6; --warn-ink:#7a4a00;
+  --good:#127040; --good-soft:#d7efe0; --bad:#b03320; --bad-soft:#f6ddd8;
+  --warn:#955a0a; --warn-soft:#fbe9c6; --warn-ink:#7a4a00;
   --font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
 }
 *{box-sizing:border-box}
@@ -109,6 +109,7 @@ figure.qimg figcaption{color:var(--muted);font-size:.8rem;margin-top:.3rem}
 .opt.correct .bar .s{background:var(--good)}
 .opt.correct .bar .g{background:repeating-linear-gradient(45deg,#7cc39b 0 4px,#b5dfc6 4px 7px)}
 .opt.dim{opacity:.62}
+.opt.dim .ocount small{color:var(--ink)}      /* readable also when faded */
 .explain .ans{display:flex;gap:.7rem;align-items:baseline;padding:.6rem .9rem;border-radius:10px;background:var(--good-soft);border:1px solid #a9d8bb;margin-bottom:.8rem}
 .explain .ans b{font-size:1.5rem;color:var(--good)}
 .explain h3{margin:1rem 0 .4rem;font-size:1rem}
@@ -2645,7 +2646,7 @@ var qrcode = function() {
 <script>
 (function(){
 'use strict';
-var BUILD = 'v25 · 2026-12-23';                      // filled in by tools/build_pages.py
+var BUILD = 'v25 · 2026-12-24';                      // filled in by tools/build_pages.py
 var LET = 'ABCDEFGH'.split('');
 function letters(n){ return LET.slice(0, n); }
 var app = document.getElementById('app');

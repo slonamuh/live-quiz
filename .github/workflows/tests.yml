@@ -36,7 +36,7 @@ jobs:
         run: |
           npm ci
           python3 -m pip install pillow
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium webkit
       - name: Run all suites
         run: npm test
       - name: Keep logs and screenshots of a failed run
@@ -47,5 +47,6 @@ jobs:
           path: |
             tests/output/*.log
             tests/output/*.png
+            tests/output/ui/*.png
           if-no-files-found: ignore
           retention-days: 7

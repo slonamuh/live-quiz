@@ -40,7 +40,7 @@ Before changing how the pages talk to each other, read `docs/developer.md`. The 
 
 ```bash
 npm install                              # once: PeerJS + QR library (the build inlines them), local relay, Playwright
-npx playwright install chromium          # once, for the tests
+npx playwright install chromium webkit   # once, for the tests (Chrome's and Safari's engines)
 python3 -m pip install --user pillow     # once, for tests/editor.js (picture checks)
 
 npm run build                            # src → built pages, node --check on every script, leak scan
@@ -49,6 +49,7 @@ npm test -- study exam                   # only these suites
 ```
 
 - `tests/run.js` runs a few suites side by side and gives each its own ports. A suite started alone (`node tests/study.js`) uses 127.0.0.1:9000 (relay) and 127.0.0.1:8080 (pages).
+- `tests/ui.js` opens every main screen on several sizes, light and dark, and checks how it looks (nothing cut off, overlapping or hard to read). Add a new screen there with one `look(…)` line.
 - GitHub runs the same tests on every pull request and on `main` (`.github/workflows/tests.yml`). A new file `tests/<name>.js` is picked up by itself. Never weaken or skip a test to make a pull request pass; fix the cause.
 - To look at the pages, run `python3 -m http.server 8000 --bind 127.0.0.1` (VS Code task *Preview pages*) and open http://127.0.0.1:8000/.
 

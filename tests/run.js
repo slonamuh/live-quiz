@@ -16,7 +16,7 @@ const asked = process.argv.slice(2);
 const unknown = asked.filter(n => !all.includes(n));
 if (unknown.length) { console.error(`No such suite: ${unknown.join(', ')}. There are: ${all.join(', ')}`); process.exit(2); }
 // the longest ones first, so that the last minute is not one suite running alone
-const LONG = ['security', 'connection', 'e2e', 'editor'];
+const LONG = ['security', 'connection', 'e2e', 'ui', 'editor'];
 const rank = n => (LONG.includes(n) ? LONG.indexOf(n) : LONG.length);
 const queue = (asked.length ? [...new Set(asked)] : all).sort((a, b) => rank(a) - rank(b));
 const jobs = Math.max(1, Number(process.env.LQ_JOBS) || Math.min(4, Math.floor(os.cpus().length / 2)));

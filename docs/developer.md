@@ -132,12 +132,14 @@ The build also inlines the shared parts from `src/shared/` at their `/*__NAME__*
 ## Testing
 
 ```bash
-npx playwright install chromium   # once
+npx playwright install chromium webkit   # once
 npm test                          # every suite in tests/; logs and screenshots in tests/output/
 npm test -- study exam            # only these suites
 ```
 
 `tests/run.js` runs every `tests/*.js`, up to four side by side (`LQ_JOBS=1` for one at a time), and gives each its own ports in `LQ_WEB_PORT` and `LQ_RELAY_PORT`. A suite started alone uses 8080 and 9000. A suite fails if it ends with an error, checks nothing, or takes more than 5 minutes. To add one, create `tests/<name>.js`; it does not have to be listed anywhere.
+
+`tests/ui.js` checks how the pages look: about 180 screens of the player, the phone page, the editor and self-study, on a phone, a laptop and a projector, in light and dark mode; self-study and the editor also in WebKit, Safari's engine. The rules are in `RULES`: nothing wider than the screen, no text cut off in a button, no button on top of another, big enough for a finger on a phone, a name for screen readers, text contrast of WCAG AA (4.5, large text 3), pictures loaded, no “undefined”. It does not compare stored pictures, because fonts differ between computers. A picture of every screen is saved in `tests/output/ui/` to look through.
 
 **On GitHub** the same tests run on every pull request, and on `main` after a merge (`.github/workflows/tests.yml`). The result shows at the bottom of the pull request. When a run fails, its page has the names of the failed suites and, for 7 days, their logs and screenshots (*Artifacts → test-output*).
 

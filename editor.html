@@ -13,8 +13,8 @@
   --track:#efede8;           /* empty part of a bar */
   --accent:#2350b8; --accent-soft:#dbe4f8;
   --accent-ink:#ffffff;      /* text on a solid accent, green or red fill */
-  --good:#16804a; --good-soft:#d7efe0; --bad:#b93a27; --bad-soft:#f6ddd8;
-  --warn:#a86a10; --warn-soft:#fbe9c6; --warn-ink:#7a4a00;
+  --good:#127040; --good-soft:#d7efe0; --bad:#b03320; --bad-soft:#f6ddd8;
+  --warn:#955a0a; --warn-soft:#fbe9c6; --warn-ink:#7a4a00;
   --font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
 }
 *{box-sizing:border-box}
@@ -214,7 +214,7 @@ const IMG_RE = /^data:image\/(png|jpeg|gif|webp|svg\+xml);base64,[A-Za-z0-9+\/=]
 const SESSION_KEY = 'livequiz-session-v2';
 const app = document.getElementById('app'), fileInput = document.getElementById('fileInput'), picInput = document.getElementById('picInput'), printView = document.getElementById('printView');
 const nOf = (n, word) => { n = +n || 0; return n + ' ' + word + (n === 1 ? '' : 's'); };   // 1 case, 2 cases
-const BUILD = 'v25 · 2026-12-23';                      // filled in by tools/build_pages.py
+const BUILD = 'v25 · 2026-12-24';                      // filled in by tools/build_pages.py
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const str = v => (typeof v === 'string' ? v : (v == null ? '' : String(v)));
 const today = () => new Date().toISOString().slice(0, 10);
