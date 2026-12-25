@@ -150,6 +150,13 @@ fieldset.mode input{margin-top:4px;width:18px;height:18px;flex:none}
 .resrow .rt small{color:var(--muted);font-size:.8rem}
 .resrow .fl{flex:none;order:9;color:var(--warn)}
 .err{white-space:pre-line}
+/* Swiping between cases on a touch screen */
+html,body{overscroll-behavior-x:none}
+.swipehint{text-align:center;color:var(--muted);font-size:.85rem;margin:14px 0 0}
+@media (prefers-reduced-motion: no-preference){
+  .slideL{animation:slideL .18s ease-out} .slideR{animation:slideR .18s ease-out}
+  @keyframes slideL{from{transform:translateX(48px);opacity:.3}} @keyframes slideR{from{transform:translateX(-48px);opacity:.3}}
+}
 /* Practice: the time for this case and for the whole set, in a second line of the header */
 header{flex-wrap:wrap}
 .times{flex:0 0 100%;display:flex;justify-content:space-between;gap:12px;font-size:.88rem;color:var(--muted);margin-top:-4px}
@@ -222,6 +229,7 @@ body.nostrike .nbopts .cross{display:none}
 .nbcase .why{margin:0}
 .nbcase .banner{border-radius:3px;margin:0 0 14px}
 .nbcase .card{border-radius:3px;margin:16px 0 0;border-top:4px solid var(--accent)}
+.nbcase .nbafter{margin:16px 0 0}
 .nbgo:disabled{opacity:.45;cursor:default}
 .nbgo{background:#0a72c4;color:#fff;border:1px solid #084f88;border-radius:3px;font:14px Arial,sans-serif;padding:7px 10px;cursor:pointer}
 .nbpanel{position:fixed;z-index:31;right:14px;bottom:74px;width:min(23rem,calc(100% - 28px));background:#d8deee;border:2px solid var(--accent);box-shadow:0 3px 12px rgba(0,0,0,.35);padding:10px;font-size:15px;color:#000}
@@ -312,7 +320,7 @@ body.nav .wrap{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
 var LET = 'ABCDEFGH'.split('');
 function letters(n){ return LET.slice(0, n); }
 function nOf(n, word){ n = +n || 0; return n + ' ' + word + (n === 1 ? '' : 's'); }   // 1 case, 2 cases
-var BUILD = 'v25 · 2026-12-24';                      // filled in by tools/build_pages.py
+var BUILD = 'v25 · 2026-12-25';                      // filled in by tools/build_pages.py
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function str(x){ return typeof x === 'string' ? x.trim() : ''; }
 var app = document.getElementById('app'), dock = document.getElementById('dock');
@@ -748,7 +756,7 @@ function showCase(){
     h += (mine ? '<p class="saved" id="saved">✓ Saved: <b>' + esc(mine) + '</b>. You can change it.</p>' : '') +
       '<div class="opts" id="opts">' + q.options.map(function(o, i){ return '<button class="opt' + (ls[i] === sel ? ' sel' : '') + '" data-pick="' + ls[i] + '" data-l="' + ls[i] + '"><span class="l">' + ls[i] + '</span><span class="x">' + esc(o) + '</span></button>'; }).join('') + '</div>';
   }
-  app.innerHTML = '<div class="case"><div class="caseL">' + caseHtml(q) + '</div><div class="caseR">' + h + '</div></div>';
+  app.innerHTML = '<div class="case"><div class="caseL">' + caseHtml(q) + '</div><div class="caseR">' + h + (cur.re ? '' : swipeHint(n)) + '</div></div>';
   caseDock();
 }
 /* ---------- Exam, NBME style: the screen ---------- */
@@ -797,7 +805,7 @@ function nbDraw(q, p, n){
       '<div class="grp">' + tool('prevBtn', 'back', ICON.prev, 'Previous', at === 1) + '<span class="nbpos">' + at + ' / ' + n + '</span>' + tool('skipBtn', 'skip', ICON.next, 'Next', at === n) + '</div>' +
       '<div class="grp tools">' + tool('nbLab', 'nblab', ICON.lab, 'Lab Values') + tool('nbNotes', 'nbnotes', ICON.note, 'Notes') + tool('nbCalc', 'nbcalc', ICON.calc, 'Calculator') + (fullOk() ? tool('nbFull', 'nbfull', ICON.full, 'Full Screen') : '') + tool('nbSet', 'nbset', ICON.set, 'Settings') + '</div></div>' +
     '<div class="nbmain" id="nbMain"><label class="nbmark"><input type="checkbox" id="nbMark">' + ICON.flag + 'Mark Question</label>' +
-      '<div class="nbcase' + (pic ? ' pic' : '') + '">' + pic + '<div><div class="stem" id="nbText">' + stem + '</div><div id="nbArea">' + nbArea(q, p) + '</div></div></div></div>' +
+      '<div class="nbcase' + (pic ? ' pic' : '') + '">' + pic + '<div><div class="stem" id="nbText">' + stem + '</div><div id="nbArea">' + nbArea(q, p) + '</div>' + swipeHint(n) + '</div></div></div>' +
     '<div class="nbbar b"><div class="nbtime" id="nbTime" role="timer"></div>' + tool('nbPause', 'nbpause', ICON.pause, 'Pause') + tool('nbEnd', 'nbend', ICON.end, 'End Block') + '</div>';
   setDock(''); setHead('Case ' + at + ' of ' + n, true);
   drawMarks(p); nbStatus(); nbPanel(); drawFull();
@@ -807,9 +815,12 @@ function nbDraw(q, p, n){
 function nbArea(q, p){                               // the options, the button under them and, in Practice, the answer
   var qi = cur.qi, last = p.i >= cur.rec.n - 1, prac = p.mode === 'practice', mine = p.answers[qi], shown = prac && mine;
   return '<div class="nbopts" id="opts" role="radiogroup" aria-label="Options">' + nbmeOpts(q, p, qi) + '</div>' + (shown ? verdictHtml(q, mine) : '') +
-    (prac && !mine ? '<button type="button" class="nbgo" id="nbGo" data-do="submit"' + (sel ? '' : ' disabled') + '>Submit Answer</button>'
-      : '<button type="button" class="nbgo" id="nbGo" data-do="' + (!last ? 'skip' : prac && answeredN(cur.rec, p) === cur.rec.n ? 'nbfin' : 'nbend') + '">' + (!last ? 'Proceed to Next Item' : prac && answeredN(cur.rec, p) === cur.rec.n ? 'See results' : 'End Block') + '</button>') +
-    (shown ? explainHtml(q, mine) : '');
+    (prac && !mine ? '<button type="button" class="nbgo" id="nbGo" data-do="submit"' + (sel ? '' : ' disabled') + '>Submit Answer</button>' : go('nbGo')) +
+    (shown ? explainHtml(q, mine) + '<p class="nbafter">' + go('nbGo2') + '</p>' : '');
+  function go(id){                                    // twice in Practice: under the verdict, and at the end of the explanation
+    var fin = prac && answeredN(cur.rec, p) === cur.rec.n;
+    return '<button type="button" class="nbgo" id="' + id + '" data-do="' + (!last ? 'skip' : fin ? 'nbfin' : 'nbend') + '">' + (!last ? 'Proceed to Next Item' : fin ? 'See results' : 'End Block') + '</button>';
+  }
 }
 function nbStatus(){                                 // the list of items and the mark
   var rec = cur.rec, p = progOf(rec), rail = document.getElementById('rail');
@@ -1073,6 +1084,29 @@ document.addEventListener('click', function(e){
   else if (b.hasAttribute('data-set')) idb.get(b.getAttribute('data-set')).then(function(r){ if (r) showSet(r); });
   else if (b.hasAttribute('data-forget')) { var k = b.getAttribute('data-forget'); idb.del(k).then(function(){ var a = progAll(); delete a[k]; store.set(PROG, a); home(); }); }
 });
+/* Swipe on a touch screen: left = next case, right = the case before; the same as pressing the buttons, so an answer that
+   is not saved still warns. Not on a laptop: there a sideways swipe on the trackpad is the browser's Back. */
+var SWIPED = 'livequiz-study-swiped', swipe = null;
+function swipeHint(n){ return n > 1 && matchMedia('(pointer: coarse)').matches && !store.get(SWIPED) ? '<p class="swipehint" id="swipeHint">Swipe left or right to change the case.</p>' : ''; }
+function swipeTo(next){
+  var b = cur.view === 'review' ? dock.querySelector(next ? '[data-do="nextrev"]' : '[data-do="prev"]') : cur.view === 'case' && !cur.re ? document.getElementById(next ? 'skipBtn' : 'prevBtn') : null;
+  if (!b || b.disabled) return;
+  store.set(SWIPED, true); var hint = document.getElementById('swipeHint'); if (hint) hint.remove();
+  var was = cur.view + cur.qi; b.click();
+  var c = cur.view + cur.qi !== was && document.querySelector('.nbcase, .case'); if (c) c.classList.add(next ? 'slideL' : 'slideR');
+}
+document.addEventListener('touchstart', function(e){
+  var t = e.touches[0], zoomed = window.visualViewport && window.visualViewport.scale > 1.05;
+  swipe = e.touches.length === 1 && !zoomed && cur && !labOpen && !listOpen && !document.querySelector('.zoom') && e.target.closest('#app') && !e.target.closest('input,textarea,.nbbar,.nblist') &&
+    t.clientX > 24 && t.clientX < innerWidth - 24 ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;      // the edges belong to the phone's own Back
+}, { passive: true });
+document.addEventListener('touchcancel', function(){ swipe = null; }, { passive: true });
+document.addEventListener('touchend', function(e){
+  var s = swipe, t = e.changedTouches[0]; swipe = null; if (!s || e.touches.length || !cur) return;
+  var dx = t.clientX - s.x, dy = t.clientY - s.y;
+  if (Math.abs(dx) < 60 || Math.abs(dx) < 2 * Math.abs(dy) || Date.now() - s.at > 800 || String(window.getSelection())) return;      // scrolling, a slow drag, selecting text
+  swipeTo(dx < 0);
+}, { passive: true });
 var dragged = false;                                 // the click that ends a drag must not remove a highlight
 document.addEventListener('pointerup', function(e){ if (e.pointerType !== 'touch' && document.getElementById('nbText')) { dragged = !window.getSelection().isCollapsed; highlight(); } });
 document.addEventListener('click', function(e){
