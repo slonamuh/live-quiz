@@ -30,9 +30,11 @@ Before changing how the pages talk to each other, read `docs/developer.md`. The 
 | `src/editor.src.html` | `editor.html` | teacher, writing sets |
 | `src/study.src.html` | `study/index.html` | students, self-study |
 | `src/study-sw.js` | `study/sw.js` | self-study without internet (never the player or the phone page) |
+| `src/check.src.html` | `check/index.html` | teacher and devices, connection check |
 | `src/shared/*` | built into several pages | theme, dark theme, pack checker, lab values |
 
 - `tools/build_pages.py` also writes `presenter.html` (a forwarder for the old address), `sets/index.json` and `study/manifest.webmanifest`. The built pages are committed because GitHub Pages serves them; VS Code shows them as read-only.
+- `relay/` is the relay on Cloudflare (`relay/README.md`). Only the connection check uses it so far. Deploy it only with the teacher; never commit a Cloudflare token.
 - `tools/make_pack.py` checks quiz files and embeds pictures.
 - `tests/*.js` are the regression tests, mostly Playwright driving a player and simulated phones (`run.js` runs them, `repo.js` checks the built pages and quiz files); `tests/make_fixtures.py` rebuilds the fixtures.
 
@@ -48,7 +50,7 @@ npm test                                 # the regression tests: all suites in t
 npm test -- study exam                   # only these suites
 ```
 
-- `tests/run.js` runs a few suites side by side and gives each its own ports. A suite started alone (`node tests/study.js`) uses 127.0.0.1:9000 (relay) and 127.0.0.1:8080 (pages).
+- `tests/run.js` runs a few suites side by side and gives each its own ports. A suite started alone (`node tests/study.js`) uses 127.0.0.1:9000 (PeerJS), 127.0.0.1:8080 (pages) and, for `relay`, 127.0.0.1:9100.
 - `tests/ui.js` opens every main screen on several sizes, light and dark, and checks how it looks (nothing cut off, overlapping or hard to read). Add a new screen there with one `look(…)` line.
 - GitHub runs the same tests on every pull request and on `main` (`.github/workflows/tests.yml`). A new file `tests/<name>.js` is picked up by itself. Never weaken or skip a test to make a pull request pass; fix the cause.
 - To look at the pages, run `python3 -m http.server 8000 --bind 127.0.0.1` (VS Code task *Preview pages*) and open http://127.0.0.1:8000/.

@@ -1,0 +1,14 @@
+// Settings for Cloudflare. To put the relay online: relay/README.md
+{
+  "name": "live-quiz-relay",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // the sites whose pages may use the relay, separated by spaces
+  "vars": { "SITES": "https://slonamuh.github.io http://127.0.0.1:8000" },
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  // no logs are kept: messages pass through and are forgotten
+  "observability": { "enabled": false }
+}

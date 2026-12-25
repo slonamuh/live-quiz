@@ -21,12 +21,12 @@ try {
 
   console.log('Built pages');
   // built in a copy, because other suites are reading the real pages at the same time
-  for (const d of ['src', 'tools', 'sets', 'VERSION']) fs.cpSync(path.join(ROOT, d), path.join(TMP, d), { recursive: true });
+  for (const d of ['src', 'tools', 'sets', 'relay/address.txt', 'VERSION']) fs.cpSync(path.join(ROOT, d), path.join(TMP, d), { recursive: true });
   fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(TMP, 'node_modules'), 'dir');
   execFileSync('python3', [path.join(TMP, 'tools', 'build_pages.py')], { stdio: ['ignore', 'ignore', 'inherit'] });
   assert(true, 'the pages build: scripts without syntax errors, no quiz content, sets in sets/ are correct');
   const plain = s => s.replace(/(v\d+ · )\d{4}-\d\d-\d\d/g, '$1date');                 // the build day may differ, the version may not
-  for (const f of ['index.html', 'join/index.html', 'editor.html', 'study/index.html', 'study/sw.js', 'study/manifest.webmanifest', 'presenter.html'])
+  for (const f of ['index.html', 'join/index.html', 'editor.html', 'study/index.html', 'check/index.html', 'study/sw.js', 'study/manifest.webmanifest', 'presenter.html'])
     assert(plain(read(TMP, f)) === plain(read(ROOT, f)), `${f} is built from the current sources (if not: npm run build, then commit)`);
   console.log('ALL PASSED');
 } catch (e) { console.error('FAILED', e); process.exitCode = 1; }

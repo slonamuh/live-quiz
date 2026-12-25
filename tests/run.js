@@ -5,7 +5,7 @@
 //   LQ_JOBS=1 npm test           one after another (for a slow computer)
 //
 // A new suite is any new file tests/<name>.js; it is picked up without being listed anywhere. It must take its ports from
-// LQ_WEB_PORT and LQ_RELAY_PORT, and end with exit code 0 only when everything passed. Logs and screenshots: tests/output/.
+// LQ_WEB_PORT, LQ_RELAY_PORT (PeerJS) and LQ_WSS_PORT (relay/), and end with exit code 0 only when everything passed. Logs and screenshots: tests/output/.
 const { spawn } = require('child_process');
 const fs = require('fs'), os = require('os'), path = require('path'), net = require('net');
 
@@ -27,7 +27,7 @@ async function port() { for (;;) { const p = await freePort(); if (!used.has(p))
 
 const running = new Set(), results = [];
 async function run(name) {
-  const env = { ...process.env, LQ_WEB_PORT: await port(), LQ_RELAY_PORT: await port() }, t0 = Date.now();
+  const env = { ...process.env, LQ_WEB_PORT: await port(), LQ_RELAY_PORT: await port(), LQ_WSS_PORT: await port() }, t0 = Date.now();
   let log = '', late = false;
   // its own process group: a suite that is stopped takes its servers and browser with it
   const child = spawn(process.execPath, [path.join(__dirname, name + '.js')], { env, detached: true }); running.add(child);

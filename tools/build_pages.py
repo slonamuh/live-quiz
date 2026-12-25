@@ -8,6 +8,7 @@ Writes
     join/index.html   the phone page (…/join/), which the QR code and links open
     editor.html       the quiz editor
     study/index.html  self-study for one student on one device (…/study/)
+    check/index.html  the connection check (…/check/): which devices can reach the laptop, and how
     study/sw.js, study/manifest.webmanifest   self-study without internet, and as an app on the home screen
     sets/index.json   the list of course sets in sets/ (title, description, number of cases), for self-study
     presenter.html    the player's old address: forwards to ./ (keeps ?open=, ?audience=, …)
@@ -98,15 +99,21 @@ def main():
     theme, theme_dark, pack, labs_js, labs_css = sh('theme.css'), sh('theme-dark.css'), sh('pack.js'), sh('labs.js'), sh('labs.css')
     def shared(html):
         for k, v in (('BUILD', build), ('THEME', theme), ('THEMEDARK', theme_dark), ('PACK', pack), ('LABS', labs_js), ('LABSCSS', labs_css), ('NAVCSS', sh('nav.css'))):
-            html = html.replace('/*__' + k + '__*/', v, 1)
+            html = html.replace('/*__' + k + '__*/', v) if k == 'BUILD' else html.replace('/*__' + k + '__*/', v, 1)
         return html
     player = shared(read(ROOT, 'src', 'player.src.html'))
     player = player.replace('/*__PEERJS__*/', peerjs, 1).replace('/*__QRCODE__*/', qrlib, 1)
     phone = shared(read(ROOT, 'src', 'join.src.html')).replace('/*__PEERJS__*/', peerjs, 1)
     editor = shared(read(ROOT, 'src', 'editor.src.html'))
     study = shared(read(ROOT, 'src', 'study.src.html'))
-    pages = (('index.html', player), (os.path.join('join', 'index.html'), phone), ('editor.html', editor), (os.path.join('study', 'index.html'), study), ('presenter.html', FORWARD))
-    for folder in ('join', 'study'):
+    # the relay's public address (relay/README.md); empty until it is set up
+    relay = read(ROOT, 'relay', 'address.txt').strip()
+    if relay and not re.fullmatch(r'wss://[a-z0-9.-]+', relay):
+        sys.exit('relay/address.txt: must be empty or an address like wss://live-quiz-relay.example.workers.dev')
+    check = shared(read(ROOT, 'src', 'check.src.html')).replace('/*__RELAYJS__*/', sh('relay.js'), 1).replace('/*__RELAY__*/', relay, 1)
+    check = check.replace('/*__PEERJS__*/', peerjs, 1).replace('/*__QRCODE__*/', qrlib, 1)
+    pages = (('index.html', player), (os.path.join('join', 'index.html'), phone), ('editor.html', editor), (os.path.join('study', 'index.html'), study), (os.path.join('check', 'index.html'), check), ('presenter.html', FORWARD))
+    for folder in ('join', 'study', 'check'):
         os.makedirs(os.path.join(ROOT, folder), exist_ok=True)
     for name, html in pages:
         if '/*__' in html:

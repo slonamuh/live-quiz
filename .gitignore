@@ -1,6 +1,7 @@
 node_modules/
 tests/output/
 __pycache__/
+.wrangler/
 .DS_Store
 
 # Claude Code: personal settings and notes stay on this computer
