@@ -76,6 +76,22 @@ After the end, in either pace, a phone may ask for one case from its results wit
 - The explanation picture is never sent to the projector before the reveal; any picture enlarged on the laptop is mirrored only if `onProjector(id)` is true at that moment.
 - No answers, keys or phone ids leave the laptop window except as the counts and letters in `view.S.answers`, which stay inside the same browser.
 
+### The teacher's phone as a remote
+
+`remote/` (from `src/remote.src.html`) controls the player from the teacher's own phone. It connects to the same PeerJS id as the students, but starts with `rhello` instead of `hello`, so it is never counted as a student. The page holds no quiz: the case and its answer are sent to it.
+
+- **Everything is encrypted and authenticated** with AES-GCM (`remoteLine` in `src/shared/remote.js`, built into both pages), on top of WebRTC: the PeerJS server could otherwise put itself in the middle. The key is in the fragment of the private QR code (`remote/?s=CODE#r=<key>`). Both sides' random numbers, the direction and a counter are part of every message, so nothing can be altered, repeated or sent back.
+- **Allowing:** a QR code works only while the dialog is open, for one phone, and only after **Yes** on the laptop. The phone shows a two-digit number, which the teacher compares. Then the phone gets a new key of its own (`S.remoteKey` in the session, `localStorage['livequiz-remote-v1']` on the phone), and the QR code is worthless. A new session, *Remove the phone* or another phone ends it.
+- **Orders:** `{a:'do', c, at}`. The player accepts only what it is offering at that moment (`mainStep()`, which also labels the main button on the laptop, the extra button and the menu), and only if `at` (phase, case, round) is still the current step. The phone also ignores taps for 0.9 s after its big button has changed, because voting can close by itself just before a tap.
+
+| From → to | Message | Purpose |
+| --- | --- | --- |
+| phone → player | `{t:'rhello', n, p}` | `n` random, `p: 1` with a key from a QR code, `0` with its own |
+| player → phone | `{t:'rhi', n}` · `{t:'rno'}` | Its own random number / not accepted (not encrypted, so the phone deletes nothing) |
+| both | `{t:'r', i, j, n, d}` | Encrypted message `i`, piece `j` of `n` (PeerJS takes about 16,000 bytes at once) |
+
+Inside: phone `ask` (number, kind of device), `back`, `do`, `hb`; player `ok` (the phone's key), `no`, `gone`, `case` (once per case), `s` (state, after every change), `hb`. `tests/remote.js` covers this and the attacks.
+
 ### When a phone cannot connect
 
 A phone that has not been connected for 15 seconds (`HELP_MS`, counted from `lostAt`) adds a help box to its screen (`helpHtml`). `status` `waiting` means the relay knows no player with that code, so it says to check the code; any other status means the direct connection does not open, so it names VPNs and the network. The box goes as soon as the teacher's screen is verified. `tests/connection.js` covers both, by blocking WebRTC in one phone.

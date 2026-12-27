@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Live Quiz: Remote</title>
+<style>
+/*__THEME__*/
+/*__THEMEDARK__*/
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.45;-webkit-text-size-adjust:100%;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+#app{height:100%;max-width:40rem;margin:0 auto;display:flex;flex-direction:column;position:relative}
+header{padding:calc(6px + env(safe-area-inset-top)) 16px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;gap:10px;min-height:44px}
+.top b{flex:1;min-width:0;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.net{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--warn)}
+.net.ok{color:var(--good)} .net::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor}
+#moreBtn{border:0;background:none;width:44px;height:44px;margin-right:-10px;font-size:24px;line-height:1;border-radius:10px}
+.nums{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.nums strong{font-size:20px;line-height:38px} .nums strong.clock{font-size:34px;font-variant-numeric:tabular-nums} .nums .low{color:var(--bad)}
+.nums span{color:var(--muted);white-space:nowrap}
+.track{height:8px;border-radius:9px;background:var(--track);margin-top:8px;overflow:hidden} .track i{display:block;height:100%;background:var(--accent);transition:width .3s}
+main{flex:1;min-height:0;overflow-y:auto;padding:14px 16px}
+.q{margin:0 0 4px;font-weight:600} .txt{white-space:pre-line;overflow-wrap:anywhere} .muted{color:var(--muted)} .small{font-size:14px}
+.lnk{border:0;background:none;padding:0;min-height:44px;font-weight:700;color:var(--accent);text-decoration:underline;text-underline-offset:3px;margin-right:18px}
+.show{display:block;width:100%;min-height:60px;margin-top:4px;padding:8px;border:2px dashed var(--line);border-radius:14px;background:none;font-weight:700;color:var(--accent)}
+.show small{display:block;font-weight:400;color:var(--muted)}
+.secret{background:var(--good-soft);border-radius:14px;padding:12px 14px 4px;margin-top:4px}
+.secret h2{margin:0;font-size:19px;color:var(--good)} .secret p{margin:8px 0 0} .secret .lnk{color:var(--ink)}
+.short{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+h3{margin:18px 0 6px;font-size:16px}
+.r{display:grid;grid-template-columns:24px minmax(0,1fr) 36px;gap:8px;align-items:center;padding:4px 0}
+.r b{text-align:center} .r .w{position:relative;border-radius:8px;background:var(--track);overflow:hidden;padding:7px 10px} .r .w i{position:absolute;inset:0 auto 0 0;background:var(--accent-soft);transition:width .3s} .r .w span{position:relative;overflow-wrap:anywhere}
+.r em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.r.ok b{color:var(--good)} .r.ok .w{box-shadow:inset 0 0 0 2px var(--good)}
+footer[hidden]{display:none}
+footer{padding:12px 16px calc(14px + env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--line)}
+footer .btn{display:block;width:100%;min-height:48px;border-radius:12px;margin-bottom:10px}
+#goBtn{width:100%;min-height:72px;border:0;border-radius:18px;background:var(--accent);color:var(--accent-ink);font-size:21px;font-weight:700;padding:8px 12px}
+#goBtn:active{filter:brightness(.9)} footer button:disabled{opacity:.45}
+.shade{position:fixed;inset:0;z-index:5;background:rgba(20,24,30,.55);display:flex;align-items:flex-end;justify-content:center}
+.sheet{width:100%;max-width:40rem;background:var(--panel);border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+.sheet .btn{display:block;width:100%;min-height:54px;margin-top:8px;border-radius:12px}
+.mid{margin:auto;padding:24px;text-align:center;max-width:26rem} .mid h1{font-size:24px;line-height:1.2;margin:0 0 .5em} .mid .no{font-size:72px;font-weight:800;line-height:1.1;letter-spacing:.08em} .mid ol{text-align:left}
+.lost{background:var(--warn-soft);color:var(--warn-ink);border-radius:12px;padding:10px 14px;margin-bottom:12px;font-weight:600}
+@media (prefers-reduced-motion:reduce){ *{transition:none!important} }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>/*__PEERJS__*/</script>
+<script>
+/* The teacher's own phone as a remote control for the player. It is opened with the private QR code (Remote, on the laptop).
+   It holds no quiz: the case and its answer come from the laptop, encrypted (src/shared/remote.js), and are shown only here. */
+(function(){
+'use strict';
+/*__REMOTEJS__*/
+var BUILD = '/*__BUILD__*/', KEY = 'livequiz-remote-v1', ID_PREFIX = 'livequiz-room-', L = 'ABCDEFGH';
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function get(){ try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch(e){ return null; } }
+function put(v){ try { if (v) localStorage.setItem(KEY, JSON.stringify(v)); else localStorage.removeItem(KEY); } catch(e){} }
+var app = document.getElementById('app'), params = new URLSearchParams(location.search), frag = new URLSearchParams(location.hash.slice(1));
+var known = get(), CODE = (params.get('s') || (known && known.code) || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+var ONCE = /^[A-Za-z0-9_-]{43}$/.test(frag.get('r') || '') ? frag.get('r') : '';       // the one-time key from the QR code
+var MINE = known && known.code === CODE && /^[A-Za-z0-9_-]{43}$/.test(known.key) ? known.key : '';
+var peerOpts = { debug: 0 };
+if (/^(127\.0\.0\.1|localhost)$/.test(params.get('ph') || '')) {          // another server only for local testing
+  peerOpts.host = params.get('ph'); if (params.get('pp')) peerOpts.port = +params.get('pp'); if (params.get('ps')) peerOpts.secure = params.get('ps') === '1';
+}
+var peer = null, conn = null, line = null, on = false, asked = false, retryTimer = null, lastRx = 0, lostAt = Date.now();
+var st = null, kase = null, deadline = 0, show = false, long = false, whole = false, menu = false, sure = false, stepKey = '', stepAt = 0;
+var NO = String(10 + crypto.getRandomValues(new Uint32Array(1))[0] % 90);           // two digits: the teacher compares them with the laptop
+
+function mid(html){ st = null; app.innerHTML = '<div class="mid">' + html + '<p class="muted small">Live Quiz · Remote · ' + BUILD + '</p></div>'; }
+function stop(){ clearTimeout(retryTimer); if (peer) try { peer.destroy(); } catch(e){} peer = conn = null; on = false; }
+var HOW = '<ol><li>Open the quiz on the laptop.</li><li>Press <b>📱 Remote</b> at the top.</li><li>Scan the private code with this phone.</li></ol>';
+if (!window.crypto || !crypto.subtle || !window.TextEncoder || !window.RTCPeerConnection) { mid('<h1>This browser can’t be the remote</h1><p>Please use an up-to-date Chrome or Safari.</p>'); return; }
+if (!CODE || !(ONCE || MINE)) { mid('<h1>Use this phone as the remote</h1>' + HOW); return; }
+connecting(); start();
+
+/* ---------- the connection ---------- */
+function start(){
+  if (peer) try { peer.destroy(); } catch(e){}
+  var p = peer = new peerjs.Peer(peerOpts);
+  p.on('open', function(){ if (p === peer) open(); });
+  p.on('disconnected', function(){ if (p === peer && !p.destroyed) setTimeout(function(){ if (p === peer && !p.destroyed && p.disconnected) try { p.reconnect(); } catch(e){ retry(2000); } }, 1500); });
+  p.on('error', function(e){ if (p !== peer) return; if (e && e.type === 'peer-unavailable') { lost(); retry(3000, true); } else { if (!(conn && conn.open)) lost(); retry(3000); } });
+}
+function retry(ms, same){ clearTimeout(retryTimer); retryTimer = setTimeout(function(){ if (conn && conn.open && on) return; if (same && peer && peer.open) open(); else start(); }, ms); }
+function lost(){ if (on) lostAt = Date.now(); on = false; if (st) draw(); else if (!asked) connecting(); }
+function connecting(){
+  mid('<h1>Connecting to the laptop…</h1>' + (Date.now() - lostAt > 14000 ? '<p id="help">It takes long. Is the quiz still open on the laptop? Turn off any VPN, or change between Wi-Fi and mobile data. If you started a new session, scan the new private code.</p>' : ''));
+}
+setInterval(function(){ if (!st && !asked && peer && !on) connecting(); }, 5000);
+function open(){
+  if (conn) try { conn.close(); } catch(e){}
+  var c = conn = peer.connect(ID_PREFIX + CODE.toLowerCase(), { reliable: true, serialization: 'json' }), np = rmRandom(16), work = Promise.resolve();
+  c._first = !!ONCE; line = null; asked = false;
+  setTimeout(function(){ if (c === conn && !c.open) { lost(); retry(500); } }, 9000);
+  c.on('open', function(){ if (c === conn) c.send({ t:'rhello', n: np, p: c._first ? 1 : 0 }); });
+  c.on('data', function(m){
+    if (c !== conn || !m || typeof m !== 'object') return;
+    if (m.t === 'rno' && !on) return refused();
+    if (m.t === 'rhi' && !line && typeof m.n === 'string' && /^[A-Za-z0-9_-]{16,64}$/.test(m.n)) {
+      line = remoteLine(c._first ? ONCE : MINE, CODE, np, m.n, 'p');
+      say(c._first ? { a:'ask', no: NO, name: device() } : { a:'back' });
+      if (c._first) { asked = true; mid('<h1>Look at the laptop</h1><p>It must show this number:</p><div class="no" id="no">' + NO + '</div><p>If it does, press <b>Yes, allow this phone</b> there.</p>'); }
+      return;
+    }
+    if (m.t === 'r' && line) { var ln = line; work = work.then(function(){ return ln.open(m); }).then(function(o){ if (o && c === conn) { lastRx = Date.now(); got(o); } }).catch(function(){}); }
+  });
+  c.on('close', function(){ if (c !== conn) return; if (asked) { asked = false; } lost(); retry(1500); });
+  c.on('error', function(){ if (c === conn && !c.open) { lost(); retry(1500); } });
+}
+var sending = Promise.resolve();
+function say(o){ var c = conn, ln = line; if (!ln) return; sending = sending.then(function(){ return ln.seal(o); }).then(function(list){ list.forEach(function(m){ if (c === conn && c.open) c.send(m); }); }).catch(function(){}); }
+function device(){ var u = navigator.userAgent; return /iPhone/.test(u) ? 'An iPhone' : /iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? 'An iPad' : /Android/.test(u) ? 'An Android phone' : 'A device'; }
+function refused(){                                 // not proven to come from the laptop, so nothing is deleted here
+  stop(); asked = false; mid('<h1>The laptop doesn’t know this phone</h1><p>The private code works only once, and only for one session.</p>' + HOW + '<p><button class="btn" id="againBtn">Try again</button></p>');
+  document.getElementById('againBtn').onclick = function(){ location.reload(); };
+}
+setInterval(function(){ if (!conn || !conn.open || !on) return; say({ a:'hb' }); if (Date.now() - lastRx > 17000) { lost(); retry(0); } }, 5000);
+document.addEventListener('visibilitychange', function(){ if (document.visibilityState !== 'visible') { show = false; if (st) draw(); return; } wake(); if (peer && !(conn && conn.open)) retry(0); else if (on) say({ a:'hb' }); });
+var lock = null;
+function wake(){ try { if ('wakeLock' in navigator && document.visibilityState === 'visible' && !lock) navigator.wakeLock.request('screen').then(function(l){ lock = l; l.addEventListener('release', function(){ lock = null; }); }).catch(function(){}); } catch(e){} }
+document.addEventListener('click', wake);
+
+/* ---------- what the laptop says ---------- */
+function got(o){
+  if (o.a === 'ok' && /^[A-Za-z0-9_-]{43}$/.test(o.key)) {
+    MINE = o.key; ONCE = ''; asked = false; put({ code: CODE, key: MINE });
+    try { history.replaceState(null, '', location.pathname + location.search); } catch(e){}
+  }
+  else if (o.a === 'no') { stop(); asked = false; mid('<h1>The laptop said no</h1><p>To try again, scan the new private code.</p>'); }
+  else if (o.a === 'gone') { stop(); put(null); MINE = ''; mid('<h1>This phone is no longer the remote</h1>' + HOW); }
+  else if (o.a === 'case') kase = o;
+  else if (o.a === 's') {
+    var k = o.at + (o.step ? o.step.c : ''), first = !st || !on; on = true;
+    if (!st || st.qi !== o.qi) { show = long = whole = false; }
+    if (!st || st.at !== o.at) { sure = false; if (st) menu = false; }
+    if (k !== stepKey) { stepKey = k; stepAt = first ? 0 : Date.now(); setTimeout(draw, 950); }      // the big button has just changed: a tap meant for the old one must not count
+    st = o; deadline = typeof o.left === 'number' ? Date.now() + o.left : 0; draw();
+  }
+}
+function fresh(){ return Date.now() - stepAt < 900; }
+function doIt(c){ if (on && st) { if (navigator.vibrate) navigator.vibrate(15); say({ a:'do', c: c, at: st.at }); } }
+
+/* ---------- the screen ---------- */
+function clock(){ var s = Math.max(0, Math.ceil((deadline - Date.now()) / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (s % 60 < 10 ? '0' : '') + s % 60; }
+function tick(){ var e = document.getElementById('clock'); if (!e || !st || !deadline) return; e.textContent = clock(); e.classList.toggle('low', deadline - Date.now() <= (st.phase === 'run' ? 60000 : 10000)); }
+setInterval(tick, 250);
+function people(n){ return n + (n === 1 ? ' student' : ' students'); }
+function draw(){
+  if (!st) return;
+  var s = st, q = kase && kase.qi === s.qi ? kase : null, isCase = /^(vote|closed|reveal)$/.test(s.phase), R = s.run, of = Math.max(s.n || 0, s.online);
+  var big = s.phase === 'lobby' ? people(s.online) + ' joined' : s.phase === 'vote' ? (deadline ? '' : 'No time limit') : s.phase === 'closed' ? 'Voting closed' : s.phase === 'reveal' ? 'Answer is on screen' : s.phase === 'run' ? (R.timeUp ? 'Time is up' : deadline ? '' : 'No time limit') : 'Results';
+  var side = isCase ? s.n + ' of ' + of + ' answered' : R ? R.done + ' of ' + R.students + ' finished' : '', pc = isCase ? (of ? s.n / of * 100 : 0) : R && R.possible ? R.answered / R.possible * 100 : 0;
+  var ttl = isCase ? 'Case ' + (s.qi + 1) + ' of ' + s.total + (s.round === 2 ? ' · revote' : s.exam ? ' · Exam' : '') : s.phase === 'run' ? 'Self-paced exam' : s.phase === 'end' ? 'Quiz finished' : s.title;
+  // only the parts that have changed are drawn again: a button must not be replaced under the finger while answers arrive
+  if (!document.getElementById('foot')) app.innerHTML = '<header id="head"></header><main id="scroll"><div id="main"></div><div id="live"></div></main><footer id="foot"></footer><div id="sheet"></div>';
+  part('head', '<div class="top"><b>' + esc(ttl) + '</b><span class="net' + (on ? ' ok' : '') + '" id="net">' + (on ? 'Connected' : 'Reconnecting…') + '</span>' + (s.menu.length ? '<button id="moreBtn" data-do="menu" aria-label="More buttons">⋯</button>' : '') + '</div>' +
+    '<div class="nums"><strong' + (big ? '' : ' class="clock" id="clock"') + '>' + (big ? esc(big) : '') + '</strong><span id="cnt">' + esc(side) + '</span></div>' + (isCase || R ? '<div class="track"><i style="width:' + pc + '%"></i></div>' : ''));
+  var main = document.getElementById('scroll'); if (main.getAttribute('data-at') !== String(s.qi)) { main.setAttribute('data-at', s.qi); main.scrollTop = 0; }
+  part('main', (on ? '' : '<p class="lost">No connection to the laptop. The quiz goes on there, and this phone comes back by itself.</p>') + (isCase ? (q ? caseHtml(s, q) : '') : otherHtml(s)));
+  part('live', isCase && q ? liveHtml(s, q) : '');
+  tick(); document.getElementById('foot').hidden = !(s.extra || s.step);
+  part('foot', (s.extra ? '<button class="btn" id="extraBtn" data-do="extra"' + (on ? '' : ' disabled') + '>' + esc(s.extra.label) + '</button>' : '') + (s.step ? '<button id="goBtn" data-do="go"' + (on && !fresh() ? '' : ' disabled') + '>' + esc(s.step.label) + '</button>' : ''));
+  ['head', 'scroll', 'foot'].forEach(function(id){ document.getElementById(id).inert = menu && !!s.menu.length; });      // behind the open menu nothing can be pressed
+  part('sheet', menu && s.menu.length ? '<div class="shade" data-do="close"><div class="sheet" role="dialog" aria-label="More buttons">' + s.menu.map(function(m){ var end = m.c === 'end'; return '<button class="btn' + (end ? (sure ? ' armed' : ' danger') : '') + '" data-menu="' + esc(m.c) + '">' + esc(end && sure ? 'Tap again: ' + m.label : m.label) + '</button>'; }).join('') + '<button class="btn" data-do="close">Close</button></div></div>' : '');
+}
+function part(id, html){
+  var e = document.getElementById(id); if (e._html === html) return;
+  var f = document.activeElement, foc = f && e.contains(f) && f.id; e._html = html; e.innerHTML = html;
+  if (foc && document.getElementById(foc)) document.getElementById(foc).focus({ preventScroll: true });
+}
+function caseHtml(s, q){
+  var ok = L.indexOf(q.answer), why = L.split('').filter(function(l){ return l !== q.answer && q.why[l]; });
+  return (whole ? '<div class="txt">' + esc(q.stem) + '</div>' : '') + '<p class="q">' + esc(q.lead) + '</p>' + (q.pic && whole ? '<p class="muted small">The picture is on the big screen.</p>' : '') + '<button class="lnk" data-do="whole" id="wholeBtn">' + (whole ? 'Only the question' : 'Read the whole case') + '</button>' +
+    (show ? '<div class="secret" id="secret"><h2>' + esc(q.answer) + '. ' + esc(q.options[ok]) + '</h2>' + (q.explain ? '<p class="txt' + (long ? '' : ' short') + '">' + esc(q.explain) + '</p>' : '') +
+      (long && why.length ? '<p><b>Why not the others</b></p>' + why.map(function(l){ return '<p><b>' + l + '.</b> ' + esc(q.why[l]) + '</p>'; }).join('') : '') + (long && q.epic ? '<p class="small">The pictures are on the big screen.</p>' : '') + (q.objective ? '<p><b>Take-home:</b> ' + esc(q.objective) + '</p>' : '') +
+      '<button class="lnk" data-do="long" id="longBtn">' + (long ? 'Shorter' : 'Full explanation') + '</button><button class="lnk" data-do="hide" id="hideBtn">Hide</button></div>'
+      : '<button class="show" data-do="show" id="showBtn">Show to me<small>Correct answer and explanation, only on this phone</small></button>');
+}
+function liveHtml(s, q){
+  var ok = L.indexOf(q.answer);
+  return '<h3>Live results</h3>' + q.options.map(function(o, i){ var n = s.tally[i] || 0; return '<div class="r' + (show && i === ok ? ' ok' : '') + '" data-l="' + L[i] + '"><b>' + L[i] + '</b><div class="w"><i style="width:' + (s.n ? n / s.n * 100 : 0) + '%"></i><span>' + esc(o) + '</span></div><em>' + n + '</em></div>'; }).join('');
+}
+function otherHtml(s){
+  if (s.phase === 'lobby') return '<p>Start when everyone has joined. ' + (s.total === 1 ? '1 case' : s.total + ' cases') + ' in this set.</p><p class="muted">Change the settings on the laptop.</p>';
+  if (s.phase === 'run') return '<p>Every student goes through the cases alone. To end the exam before everyone has finished, use the ⋯ menu.</p>';
+  return '<p>' + (s.avg === null ? 'No answers were recorded.' : 'Class average: <b id="avg">' + esc(s.avg) + '%</b>') + '</p><p class="muted">The results are on the big screen. To save them or to open another set, use the laptop.</p>';
+}
+document.addEventListener('click', function(e){
+  var b = e.target.closest('[data-do],[data-menu]'); if (!b || !st) return;
+  var a = b.getAttribute('data-do'), m = b.getAttribute('data-menu');
+  if (a === 'close' && b.className === 'shade' && e.target !== b) return;
+  if (m === 'end' && !sure) sure = true; else if (m) { doIt(m); menu = sure = false; }
+  else if (a === 'go') { if (!fresh() && st.step) doIt(st.step.c); return; }
+  else if (a === 'extra') { doIt(st.extra.c); return; }
+  else if (a === 'menu') { menu = true; sure = false; } else if (a === 'close') menu = false;
+  else if (a === 'show') show = true; else if (a === 'hide') show = long = false; else if (a === 'long') long = !long; else if (a === 'whole') whole = !whole;
+  draw();
+});
+})();
+</script>
+</body>
+</html>

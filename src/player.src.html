@@ -246,6 +246,10 @@ figure.qimg figcaption{color:var(--muted);font-size:.8rem;margin-top:.3rem}
 @media (max-width:760px){ .lobbybody{flex-direction:column;overflow:auto} .settings{flex:none;max-width:none;border-left:0;border-top:1px solid var(--line)} .libgrid,.rungrid{grid-template-columns:1fr} .top{flex-wrap:wrap} .libgrid{grid-template-rows:none;overflow:auto} .libside .recent{overflow:visible} }
 
 /* projector window: lobby setting + header chip on the laptop */
+#remoteBtn.on{border-color:var(--accent);background:var(--accent-soft)}
+.remqr{width:min(17rem,60vw);margin:0 auto} .remqr svg{display:block;width:100%;border-radius:8px}
+.remask{font-size:1.15rem;margin:.2rem 0;text-align:center} .remno{font-size:4rem;font-weight:800;line-height:1.1;text-align:center;letter-spacing:.08em}
+.rembtns{display:flex;gap:.6rem;justify-content:flex-end;margin-top:.6rem}
 .chip.on{border-color:var(--accent);background:var(--accent-soft)}
 .xbtn{font-size:1rem;line-height:1;padding:.35rem .6rem}
 .tsize{display:inline-flex;align-items:center;gap:.2rem;font-size:.85rem;color:var(--muted);white-space:nowrap}
@@ -669,6 +673,7 @@ if (/^https?:$/.test(location.protocol)) {
   if (!settings.studentUrl || settings.studentUrl === SITE || settings.studentUrl === SITE + 'index.html') settings.studentUrl = SITE + 'join/';
 }
 
+/*__REMOTEJS__*/
 var S = null, conns = {}, peer = null, peerStatus = 'offline';
 var screenKey = '', qrOpen = false, showStem = false, armed = { k:'', t:0 };
 
@@ -727,9 +732,11 @@ function startPeer(){
 }
 
 function setupConn(conn){
-  var sid = null;
+  var sid = null, rem = null;                       // a student, or the teacher's own phone
   conn.on('data', function(msg){
     if (!msg || typeof msg !== 'object') return;
+    if (rem) { if (msg.t === 'r') rem.data(msg); return; }
+    if (msg.t === 'rhello') { if (!sid) rem = setupRemote(conn, msg); return; }
     if (msg.t === 'hello') {
       if (sid) return;                              // one student identity per connection
       if (typeof msg.sid !== 'string' || !/^[A-Za-z0-9]{6,40}$/.test(msg.sid)) return;
@@ -754,7 +761,7 @@ function setupConn(conn){
     else if (msg.t === 'flag') setFlag(sid, msg);
     else if (msg.t === 'finish') finishSeat(sid);
   });
-  conn.on('close', function(){ if (sid && conns[sid] && conns[sid].conn === conn) { delete conns[sid]; refreshCounts(); } });
+  conn.on('close', function(){ if (rem) { rem.close(); return; } if (sid && conns[sid] && conns[sid].conn === conn) { delete conns[sid]; refreshCounts(); } });
   conn.on('error', function(){});
 }
 function onlineSids(){ var now = Date.now(), out = []; for (var sid in conns) { var c = conns[sid]; if (c.conn.open && now - c.last < 16000) out.push(sid); } return out; }
@@ -976,7 +983,8 @@ var actions = {
   contents: function(){ if (S.phase === 'lobby') casesDialog({ key: PACK_KEY, title: QUIZ.title, pack: QUIZ }, { lobby: true, oneScreen: !audienceOn() }); },
   audience: openAudience,
   closeaud: function(){ vsend({ t:'close' }); try { if (aud.win && !aud.win.closed) aud.win.close(); } catch(e){} aud.win = null; aud.beat = 0; audCheck(); },
-  end: function(){ if (isArmed('end')) { armed.k = ''; if (isExam() && !S.review && S.phase !== 'lobby' && !isSelf()) startReview(); else finish(); } else arm('end', updateControls); },
+  end: function(){ if (isArmed('end')) { armed.k = ''; endNow(); } else arm('end', updateControls); },
+  remote: remoteDialog,
   more5: addRunTime,
   csv: downloadCsv,
   newsession: function(){ if (isArmed('new')) { armed.k = ''; store.del(SESSION_KEY); conns = {}; try { peer && peer.destroy(); } catch(e){} peer = null; newSession(); } else arm('new', function(){ render(true); }); },
@@ -993,6 +1001,7 @@ var actions = {
     else selectUrl();
   }
 };
+function endNow(){ if (isExam() && !S.review && S.phase !== 'lobby' && !isSelf()) startReview(); else finish(); }
 function selectUrl(){ if (!qrOpen) actions.qr(); var el = document.querySelector('.qrover .url'); if (!el) return; var r = document.createRange(); r.selectNodeContents(el); var s = window.getSelection(); s.removeAllRanges(); s.addRange(r); }
 on('click', function(e){
   var z = e.target.closest('img[data-zoom]'), el = e.target.closest('[data-act]');
@@ -1020,7 +1029,7 @@ function handleKey(k){
   if (k === '+' && S.phase === 'vote') addTime();
 }
 on('keydown', function(e){
-  if (!S || e.target.matches('input,select,textarea') || document.getElementById('casesover') || document.getElementById('setover')) return;
+  if (!S || e.target.matches('input,select,textarea') || document.getElementById('casesover') || document.getElementById('setover') || document.getElementById('remoteover')) return;
   var k = e.key, step = STEP_KEYS.indexOf(k) >= 0;
   if (VIEW) { if (step || /^(Escape|q|Q|d|D|\+)$/.test(k)) { if (step) e.preventDefault(); vsend({ t:'key', key: k }); } return; }
   if (step) e.preventDefault();
@@ -1114,6 +1123,7 @@ function viewState(){
 }
 var lastPush = 0, pushTimer = null;
 function pushView(){
+  pushRemote();
   if (VIEW || !S || !audienceOn()) return;
   var wait = 80 - (Date.now() - lastPush);
   if (wait > 0) { if (!pushTimer) pushTimer = setTimeout(function(){ pushTimer = null; pushView(); }, wait); return; }
@@ -1156,6 +1166,119 @@ function renderProj(){                              // the projector window, in 
       (aud.msg ? '<small class="warn">'+esc(aud.msg)+'</small>' : '');
 }
 function onScreenChange(){ renderProj(); var el = document.getElementById('mirror'); if (el) el.innerHTML = mirrorHtml(); if (consoleOn() && peek === null) { notesKey = ''; updateConsole(); } }
+
+/* ---------- the teacher's phone as a remote control (remote/) ----------
+   A private QR code holds a one-time key. The phone that scans it shows a number; only after "Allow" on this computer does it
+   get a key of its own (S.remoteKey), with which it also comes back after a reload. One phone at a time. It is not a student.
+   A phone says which step it was looking at (`at`), so a tap that comes too late does nothing. */
+var pairing = null, remote = null, remoteNote = '';  // pairing: { key, req } while the dialog shows a code; remote: { conn, line, last, sent, kase }
+function remoteOn(){ return !!remote && remote.conn.open && Date.now() - remote.last < 16000; }
+function remoteUrl(){
+  var u = (settings.studentUrl || '').trim(), base = /\/join\/?$/.test(u.split(/[?#]/)[0]) ? u.split(/[?#]/)[0].replace(/join\/?$/, 'remote/') : new URL('./remote/', location.href).href;
+  var qs = new URLSearchParams(passParams); qs.set('s', S.code); return base + '?' + qs + '#r=' + pairing.key;
+}
+function rmSend(r, o){ r.queue = (r.queue || Promise.resolve()).then(function(){ return r.line.seal(o); }).then(function(list){ list.forEach(function(m){ if (r.conn.open) r.conn.send(m); }); }).catch(function(){}); return r.queue; }
+function rmClose(r, o){ rmSend(r, o).then(function(){ setTimeout(function(){ try { r.conn.close(); } catch(e){} }, 500); }); }
+function setupRemote(conn, hello){                  // a connection that says it is a remote
+  var np = hello.n, nl = rmRandom(16), r = { conn: conn, line: null, last: Date.now(), sent: '', kase: '' }, kind = '', work = Promise.resolve();
+  if (typeof np !== 'string' || !/^[A-Za-z0-9_-]{16,64}$/.test(np)) return null;
+  var key = hello.p === 1 ? pairing && !pairing.req && pairing.key : S.remoteKey;
+  function refuse(){ try { conn.send({ t:'rno' }); } catch(e){} setTimeout(function(){ try { conn.close(); } catch(e){} }, 500); kind = 'no'; }
+  if (!key) { refuse(); return { data: function(){}, close: function(){} }; }
+  r.line = remoteLine(key, S.code, np, nl, 'l'); conn.send({ t:'rhi', n: nl });
+  return {
+    data: function(m){
+      work = work.then(function(){ return kind === 'no' ? null : r.line.open(m); }).then(function(o){
+        if (!o || typeof o !== 'object') return; r.last = Date.now();
+        if (!kind) {
+          if (hello.p === 1 && o.a === 'ask' && pairing && pairing.key === key && !pairing.req) { kind = 'ask'; pairing.req = r; r.no = /^\d{2}$/.test(o.no) ? o.no : '??'; r.name = String(o.name || 'phone').slice(0, 40); drawPairing(); }
+          else if (hello.p !== 1 && o.a === 'back' && S.remoteKey === key) { kind = 'on'; setRemote(r); }
+          else refuse();
+          return;
+        }
+        if (remote !== r) return;
+        if (o.a === 'hb') { rmSend(r, { a:'hb' }); return; }
+        if (o.a === 'do') remoteDo(o);
+      }).catch(function(){ if (!kind) refuse(); });
+    },
+    close: function(){ if (pairing && pairing.req === r) { pairing = null; newPairing(); } if (remote === r) { remote = null; renderRemote(); } }
+  };
+}
+function setRemote(r){ var old = remote; remote = r; if (old && old !== r) rmClose(old, { a:'gone' }); r.sent = r.kase = ''; renderRemote(); pushRemote(); }
+function newPairing(){ pairing = { key: rmRandom(32), req: null }; drawPairing(); }
+function allowRemote(){
+  var r = pairing && pairing.req; if (!r) return;
+  S.remoteKey = rmRandom(32); save(); pairing = null; rmSend(r, { a:'ok', key: S.remoteKey }); setRemote(r); drawPairing();
+}
+function denyRemote(){ var r = pairing && pairing.req; if (r) { pairing.req = null; rmClose(r, { a:'no' }); } newPairing(); }
+function dropRemote(){ delete S.remoteKey; save(); var r = remote; remote = null; if (r) rmClose(r, { a:'gone' }); renderRemote(); newPairing(); }
+function remoteDialog(){
+  if (VIEW || document.getElementById('remoteover')) return;
+  var o = document.createElement('div'); o.className = 'casesover'; o.id = 'remoteover';
+  o.innerHTML = '<div class="cpanel setpanel" role="dialog" aria-modal="true" aria-labelledby="remT"><div class="chead"><div><h2 id="remT">Use my phone as a remote</h2></div><button class="btn small xbtn" data-close aria-label="Close" title="Close (Esc)">✕</button></div><div class="cbody" id="remBody" aria-live="polite"></div></div>';
+  function close(){ var r = pairing && pairing.req; pairing = null; if (r) rmClose(r, { a:'no' }); document.removeEventListener('keydown', onKey); o.remove(); var b = document.getElementById('remoteBtn'); if (b) b.focus(); }
+  function onKey(e){ if (e.key === 'Escape') close(); }
+  o.addEventListener('click', function(e){
+    var b = e.target.closest('[data-rem]'), a = b && b.getAttribute('data-rem');
+    if (e.target === o || e.target.closest('[data-close]')) close(); else if (a === 'yes') allowRemote(); else if (a === 'no') denyRemote(); else if (a === 'off') dropRemote(); else if (a === 'other') newPairing();
+  });
+  document.addEventListener('keydown', onKey); document.body.appendChild(o); o.querySelector('[data-close]').focus();
+  if (S.remoteKey) drawPairing(); else newPairing();
+}
+function drawPairing(){
+  var el = document.getElementById('remBody'); if (!el) return;
+  if (pairing && pairing.req) {
+    el.innerHTML = '<p class="remask">Does <b>your</b> phone show this number?</p><div class="remno" id="remNo">'+esc(pairing.req.no)+'</div><p class="hint">'+esc(pairing.req.name)+' wants to control the quiz and see the answers. If your phone shows another number, or none, press No.</p>'+
+      '<div class="rembtns"><button class="btn" data-rem="no">No</button><button class="btn primary" data-rem="yes" id="remYes">Yes, allow this phone</button></div>';
+  } else if (pairing) {
+    el.innerHTML = '<div class="remqr" id="remQr" data-url="'+esc(remoteUrl())+'">'+qrSvg(remoteUrl()).replace('QR code to join the quiz', 'Private QR code for the teacher’s phone')+'</div><p><b>Only for you:</b> scan this with your own phone. It is not the students’ code.</p>'+
+      '<p class="hint">Then this computer asks you to allow the phone. The phone will show the correct answers, so don’t give it to students.</p>';
+  } else {
+    el.innerHTML = '<p id="remState"><b>'+(remoteOn() ? '✓ Your phone is the remote now.' : 'Your phone is allowed, but not connected at the moment.')+'</b></p><p class="hint">'+(remoteOn() ? 'You can close this window. The quiz still works from this computer too.' : 'Open the remote page on your phone again. It connects by itself.')+'</p>'+
+      '<div class="rembtns"><button class="btn danger" data-rem="off" id="remOff">Remove the phone</button><button class="btn" data-rem="other">Use another phone</button></div>';
+  }
+}
+function remoteBtn(cls){ return VIEW ? '' : '<button class="'+cls+(remoteOn() ? ' on' : '')+'" data-act="remote" id="remoteBtn" title="Control the quiz from your own phone">📱 Remote'+(remoteOn() ? ' ✓' : '')+'</button>'; }
+function renderRemote(){
+  var b = document.getElementById('remoteBtn'), on = remoteOn();
+  if (b) { b.classList.toggle('on', on); var t = '📱 Remote' + (on ? ' ✓' : ''); if (b.textContent !== t) b.textContent = t; }
+  if (!pairing && document.getElementById('remState')) { var s = document.getElementById('remState').textContent.charAt(0) === '✓'; if (s !== on) drawPairing(); }
+}
+/* what the phone shows: the case with its answer (sent once per case) and the state of the quiz */
+function stepAt(){ return S.phase + ':' + S.qi + ':' + S.round + (S.review ? ':r' : ''); }
+function remoteState(){
+  var o = { a:'s', at: stepAt(), phase: S.phase, title: QUIZ.title, qi: S.qi, total: TOTAL, round: S.round, exam: isExam(), review: !!S.review, online: onlineN(), step: mainStep(), extra: null, menu: [] };
+  if (o.step && o.step.c === 'reveal') o.step.label += ' to the class';
+  if (S.phase === 'vote' && S.deadline) o.extra = { c:'more', label:'+30 seconds' };
+  if (S.phase === 'closed' && S.round === 1 && !isExam()) o.extra = { c:'revote', label:'Discuss and revote' };
+  if (S.phase === 'reveal') o.extra = { c:'togglestem', label: showStem ? 'Big screen: back to the explanation' : 'Big screen: show the case again' };
+  if (S.phase === 'run' && (S.deadline || S.timeUp)) o.extra = { c:'more5', label:'+5 minutes' };
+  if (S.phase !== 'lobby' && S.phase !== 'end') {
+    o.menu.push({ c:'qr', label: qrOpen ? 'Hide the QR code on the big screen' : 'Show the QR code on the big screen' });
+    o.menu.push({ c:'end', label: !isExam() ? 'End quiz' : S.review ? 'Skip to the results' : isSelf() ? 'End exam and show the results' : 'End exam and review the answers' });
+  }
+  if (S.phase === 'run') { var R = runSummary(false); o.run = { students: R.students, done: R.done, answered: R.answered, possible: R.possible, timeUp: R.timeUp }; }
+  if (['vote','closed','reveal'].indexOf(S.phase) >= 0) { var t = tallyOf(S.phase === 'reveal' ? finalBucket(S.qi) : peekBucket(S.qi, S.round), S.qi); o.n = t.n; o.tally = t.opts.map(function(x){ return x.all; }); }
+  if (S.phase === 'end') { var avg = resultSummary().avg; o.avg = avg === null ? null : Math.round(avg); }
+  return o;
+}
+function remoteCase(){ var q = QUESTIONS[S.qi]; return { a:'case', qi: S.qi, stem: q.stem, lead: q.lead, options: q.options, answer: q.answer, explain: q.explain || '', why: q.why || {}, objective: q.objective || '', pic: hasImg(q.image), epic: hasImg(q.explainImage) || whyIds(q).length > 0 }; }
+var remoteTimer = null, remotePushed = 0;
+function pushRemote(){
+  if (VIEW || !S || !remote || !remote.conn.open) return;
+  var wait = 150 - (Date.now() - remotePushed);
+  if (wait > 0) { if (!remoteTimer) remoteTimer = setTimeout(function(){ remoteTimer = null; pushRemote(); }, wait); return; }
+  remotePushed = Date.now();
+  if (['vote','closed','reveal'].indexOf(S.phase) >= 0 && remote.kase !== String(S.qi)) { remote.kase = String(S.qi); rmSend(remote, remoteCase()); }
+  var o = remoteState(), key = JSON.stringify(o) + '|' + S.deadline; if (key === remote.sent) return;
+  remote.sent = key; if (S.deadline) o.left = Math.max(0, S.deadline - Date.now()); rmSend(remote, o);
+}
+function remoteDo(m){
+  var o = remoteState(), ok = [o.step, o.extra].concat(o.menu).some(function(x){ return x && x.c === m.c; });
+  if (ok && m.at === o.at) { if (m.c === 'end') endNow(); else actions[m.c](); }
+  remote.sent = ''; pushRemote();                   // also when nothing happened: the phone then sees the step as it is now
+}
+offs.push(function(){ var o = document.getElementById('remoteover'); if (o) o.remove(); });
 
 /* ---------- QR ---------- */
 function joinUrl(){
@@ -1299,7 +1422,7 @@ function buildLobby(){
         (WARNS && WARNS.length ? '<span class="pwarn" id="packwarn" title="'+esc(WARNS.join(' '))+'">⚠ '+esc(WARNS[0])+(WARNS.length > 1 ? ' (+'+(WARNS.length-1)+' more)' : '')+'</span>' : '')+'</div>'+
         '<button class="btn small" data-act="contents" id="contentsBtn" title="The set description and what each case tests">Contents</button>'+
         '<button class="btn small" data-act="edit" id="editBtn">Edit</button><button class="btn small" data-act="change" id="changeBtn">Change set</button>'+
-        '<span class="vsep" aria-hidden="true"></span>'+tsizeHtml()+netHtml()+
+        '<span class="vsep" aria-hidden="true"></span>'+remoteBtn('btn small')+tsizeHtml()+netHtml()+
         '<button class="btn small iconbtn" data-act="settings" id="settingsBtn" aria-label="Settings" title="Settings: phone page address, keys">'+SLIDERS+'</button></header>'+
       '<div class="lobbybody"><main class="hero" id="join"></main><aside class="settings" id="setup" aria-labelledby="setupT"></aside></div>'+
       '<footer class="controls lobbyfoot"><div id="projrow"></div>'+
@@ -1346,7 +1469,7 @@ function buildQuestion(){                           // the projector screen (one
       '<header class="top"><div class="qnum">Case '+(S.qi+1)+'<span>of '+TOTAL+'</span></div>'+
       (S.round === 2 ? '<div class="badge r2">Round 2 · revote after discussion</div>' : '')+examBadge()+
       '<div class="spacer"></div>'+
-      (!VIEW && VIEW_CH ? '<button class="chip" data-act="audience" id="audChip" title="Open a second window for the projector; this laptop then shows a presenter view">🖥 Projector window</button>' : '')+
+      (!VIEW && VIEW_CH ? '<button class="chip" data-act="audience" id="audChip" title="Open a second window for the projector; this laptop then shows a presenter view">🖥 Projector window</button>' : '')+remoteBtn('chip')+
       '<button class="chip" data-act="qr" title="Show QR code (Q)">Join code <b>'+esc(S.code)+'</b></button>'+
       '<span class="chip" id="online"></span>'+tsizeHtml()+netHtml()+'</header>'+
       '<main class="grid"><section class="left" id="left"></section>'+
@@ -1443,7 +1566,7 @@ function buildConsole(){
     '<div class="screen console">'+
       '<header class="top"><div class="qnum">Case '+(S.qi+1)+'<span>of '+TOTAL+'</span></div>'+
       (S.round === 2 ? '<div class="badge r2">Round 2</div>' : '')+examBadge()+
-      '<span class="chip proj" id="projchip"></span><div class="spacer"></div>'+
+      '<span class="chip proj" id="projchip"></span><div class="spacer"></div>'+remoteBtn('chip')+
       '<button class="chip'+(qrOpen ? ' on' : '')+'" data-act="qr" id="qrchip" title="Show or hide the QR code on the projector (Q)">Join code <b>'+esc(S.code)+'</b></button>'+
       '<span class="chip" id="online"></span>'+tsizeHtml()+netHtml()+'</header>'+
       '<div class="mirror" id="mirror">'+mirrorHtml()+'</div>'+
@@ -1465,6 +1588,14 @@ function updateConsole(){
   if (ne && nk !== notesKey) { notesKey = nk; ne.innerHTML = notesHtml(); }
   updateControls(); renderProjChip();
 }
+function mainStep(){                                // the next step: the main button here and on the teacher's phone
+  var exam = isExam(), more = S.qi < TOTAL-1;
+  if (S.phase === 'lobby') return { c:'start', label:'Start quiz' };
+  if (S.phase === 'vote') return { c:'close', label:'Close voting' };
+  if (S.phase === 'closed') return exam ? { c:'next', label: more ? 'Next case' : 'Finish & review the answers' } : { c:'reveal', label:'Reveal answer' };
+  if (S.phase === 'reveal') return { c:'next', label: exam && S.review ? (lastReview() ? 'Show the results' : 'Next answer') : more ? 'Next case' : exam ? 'Finish & review the answers' : 'Finish & show results' };
+  return null;
+}
 function updateControls(){
   var el = document.getElementById('controls'); if (!el) return;
   var con = consoleOn();
@@ -1480,11 +1611,11 @@ function updateControls(){
   var left = '<button class="btn danger" data-act="end">'+endTxt+'</button>'+
     (con ? '<button class="btn" data-act="closeaud" id="closeAudBtn">Close projector window</button>' : '')+'<div class="spacer"></div>';
   var right = '';
-  if (S.phase === 'vote') right = (S.deadline ? '<button class="btn" data-act="more">+30 s<kbd>+</kbd></button>' : '') + '<button class="btn primary" data-act="close">Close voting<kbd>Enter</kbd></button>';
-  else if (S.phase === 'closed' && exam) right = '<button class="btn primary" data-act="next">'+(S.qi < TOTAL-1 ? 'Next case' : 'Finish &amp; review the answers')+'<kbd>Enter</kbd></button>';
-  else if (S.phase === 'closed') right = (S.round === 1 ? '<button class="btn" data-act="revote">Discuss &amp; revote<kbd>D</kbd></button>' : '') + '<button class="btn primary" data-act="reveal">Reveal answer<kbd>Enter</kbd></button>';
-  else if (S.phase === 'reveal') right = (con ? '<button class="btn" data-act="togglestem" id="stemBtn">'+(showStem ? 'Projector: back to the explanation' : 'Projector: show the case again')+'</button>' : '') +
-    '<button class="btn primary" data-act="next">'+(exam && S.review ? (lastReview() ? 'Show the results' : 'Next answer') : S.qi < TOTAL-1 ? 'Next case' : exam ? 'Finish &amp; review the answers' : 'Finish &amp; show results')+'<kbd>Enter</kbd></button>';
+  var step = mainStep(), go = step ? '<button class="btn primary" data-act="'+step.c+'">'+esc(step.label)+'<kbd>Enter</kbd></button>' : '';
+  if (S.phase === 'vote') right = (S.deadline ? '<button class="btn" data-act="more">+30 s<kbd>+</kbd></button>' : '') + go;
+  else if (S.phase === 'closed' && exam) right = go;
+  else if (S.phase === 'closed') right = (S.round === 1 ? '<button class="btn" data-act="revote">Discuss &amp; revote<kbd>D</kbd></button>' : '') + go;
+  else if (S.phase === 'reveal') right = (con ? '<button class="btn" data-act="togglestem" id="stemBtn">'+(showStem ? 'Projector: back to the explanation' : 'Projector: show the case again')+'</button>' : '') + go;
   el.innerHTML = left + right;
 }
 function tickTimer(displayOnly){
@@ -1503,7 +1634,7 @@ function tickTimer(displayOnly){
   if (f && S.dur) f.style.width = Math.max(0, Math.min(100, left*100/(S.dur*1000))) + '%';
 }
 every(function(){ tickTimer(false); }, 250);
-every(function(){ if (S) { refreshCounts(); maybeAutoClose(); } }, 2500);
+every(function(){ if (S) { refreshCounts(); maybeAutoClose(); renderRemote(); } }, 2500);
 
 /* ---------- self-paced: the progress screen (projector, or the laptop) ---------- */
 function buildRun(){
@@ -1512,7 +1643,7 @@ function buildRun(){
     '<div class="screen">'+
       '<header class="top"><div class="title">'+esc(QUIZ.title)+'</div><div class="badge self">Self-paced · '+(isExam() ? 'Exam' : 'Practice')+'</div>'+
       (con ? '<span class="chip proj" id="projchip"></span>' : '')+'<div class="spacer"></div>'+
-      (!VIEW && VIEW_CH && !con ? '<button class="chip" data-act="audience" id="audChip" title="Open a second window for the projector; this laptop then also shows the answer key">🖥 Projector window</button>' : '')+
+      (!VIEW && VIEW_CH && !con ? '<button class="chip" data-act="audience" id="audChip" title="Open a second window for the projector; this laptop then also shows the answer key">🖥 Projector window</button>' : '')+remoteBtn('chip')+
       '<button class="chip'+(qrOpen ? ' on' : '')+'" data-act="qr" id="qrchip" title="Show the QR code full screen (Q)">Join code <b>'+esc(S.code)+'</b></button>'+
       '<span class="chip" id="online"></span>'+tsizeHtml()+netHtml()+'</header>'+
       '<main class="rungrid" id="rungrid"></main>'+
