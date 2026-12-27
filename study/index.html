@@ -320,7 +320,7 @@ body.nav .wrap{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
 var LET = 'ABCDEFGH'.split('');
 function letters(n){ return LET.slice(0, n); }
 function nOf(n, word){ n = +n || 0; return n + ' ' + word + (n === 1 ? '' : 's'); }   // 1 case, 2 cases
-var BUILD = 'v25 · 2026-12-25';                      // filled in by tools/build_pages.py
+var BUILD = 'v25 · 2026-12-27';                      // filled in by tools/build_pages.py
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function str(x){ return typeof x === 'string' ? x.trim() : ''; }
 var app = document.getElementById('app'), dock = document.getElementById('dock');
@@ -502,7 +502,7 @@ function drawClock(){                                  // also switches the NBME
   el.classList.toggle('low', leftOf(p) <= Math.min(300000, p.limit / 5));     // the last 5 minutes, or the last fifth of a short set
 }
 /* Practice counts up, without a limit: p.t[case] is the time until the answer was submitted, p.total the time in the whole set,
-   reading the explanations included. Both are in ms and stop while the set is not on the screen. */
+   reading the explanations included, until every case is answered. Both are in ms and stop while the set is not on the screen. */
 function caseMs(p, qi){ return p.t && p.t[qi] || 0; }
 function drawTimes(){                                  // the normal screen; the exam screen shows them in its own bar
   var el = document.getElementById('times'), p = cur && !cur.re && (cur.view === 'case' || cur.view === 'all') ? progOf(cur.rec) : null, on = !!p && p.mode === 'practice' && !p.done && !isNbme(p);
@@ -520,7 +520,7 @@ function countTime(){                                  // adds the time since th
   if (document.hidden || !cur || cur.re || (cur.view !== 'case' && cur.view !== 'all')) return null;
   var rec = cur.rec, p = progOf(rec); if (!p || p.done) return null;
   if (timed(p)) p.used = Math.min(p.limit, (p.used || 0) + dt);
-  else if (p.mode === 'practice') {
+  else if (p.mode === 'practice' && answeredN(rec, p) < rec.n) {       // after the last answer the time stands still
     p.total = (p.total || 0) + dt;
     if (cur.view === 'case' && !p.answers[cur.qi]) { if (!p.t) p.t = {}; p.t[cur.qi] = caseMs(p, cur.qi) + dt; }
   } else return null;
@@ -819,7 +819,7 @@ function nbArea(q, p){                               // the options, the button 
     (shown ? explainHtml(q, mine) + '<p class="nbafter">' + go('nbGo2') + '</p>' : '');
   function go(id){                                    // twice in Practice: under the verdict, and at the end of the explanation
     var fin = prac && answeredN(cur.rec, p) === cur.rec.n;
-    return '<button type="button" class="nbgo" id="' + id + '" data-do="' + (!last ? 'skip' : fin ? 'nbfin' : 'nbend') + '">' + (!last ? 'Proceed to Next Item' : fin ? 'See results' : 'End Block') + '</button>';
+    return '<button type="button" class="nbgo" id="' + id + '" data-do="' + (fin ? 'nbfin' : !last ? 'skip' : 'nbend') + '">' + (fin ? 'See results' : !last ? 'Proceed to Next Item' : 'End Block') + '</button>';
   }
 }
 function nbStatus(){                                 // the list of items and the mark
@@ -915,7 +915,7 @@ function calcKey(k){
 }
 function caseDock(){                                 // the buttons under a case; drawn again when a choice or the flag changes
   var rec = cur.rec, p = progOf(rec), r = cur.re ? p.re : p, n = r.list ? r.list.length : rec.n, last = r.i >= n - 1, mine = r.answers[cur.qi], exam = !cur.re && p.mode === 'exam';
-  var main = !exam && mine ? '<button data-do="next" id="nextBtn">' + (!last ? 'Next case' : cur.re || answeredN(rec, p) === rec.n ? 'See results' : 'All cases') + '</button>'
+  var main = !exam && mine ? '<button data-do="next" id="nextBtn">' + ((cur.re ? last : answeredN(rec, p) === rec.n) ? 'See results' : !last ? 'Next case' : 'All cases') + '</button>'
     : '<button data-do="submit" id="submitBtn"' + (sel ? '' : ' disabled') + '>' + (!exam ? 'Submit answer' : (mine ? 'Save' : 'Submit') + (last ? ' answer' : ' & next case')) + '</button>';
   if (cur.re) return setDock(main);
   var f = flaggedAt(p, cur.qi);
@@ -969,7 +969,7 @@ function submit(){
 function nextCase(){
   var rec = cur.rec, p = progOf(rec); if (!p) return;
   if (cur.re) return nextMistake(rec, p);
-  if (p.i >= rec.n - 1 && answeredN(rec, p) === rec.n) return finishRun();
+  if (answeredN(rec, p) === rec.n) return finishRun();                   // on any case: the last answer may be to a skipped one
   goTo(p.i + 1);
 }
 function finish(){                                    // Finish on the All cases screen: asks once more, except in Practice with every case answered
