@@ -276,7 +276,9 @@ figure.qimg figcaption{color:var(--muted);font-size:.8rem;margin-top:.3rem}
 .center{display:flex;align-items:center;justify-content:center;padding:2rem}
 .center .card{max-width:38rem}
 .center h1{margin-top:0}
-@media (max-width:760px){ .lobbybody{flex-direction:column;overflow:auto} .settings{flex:none;max-width:none;border-left:0;border-top:1px solid var(--line)} .libgrid,.rungrid{grid-template-columns:1fr} .top{flex-wrap:wrap} .libgrid{grid-template-rows:none;overflow:auto} .libside .recent{overflow:visible} }
+@media (max-width:760px){ .lobbybody{flex-direction:column;overflow:auto} .settings{flex:none;max-width:none;border-left:0;border-top:1px solid var(--line)} .libgrid,.rungrid{grid-template-columns:1fr} .top{flex-wrap:wrap} }
+/* a narrow or low window: the lists take the height they need, and the whole page scrolls */
+@media (max-width:760px),(max-height:560px){ .libgrid{grid-template-rows:none;overflow:auto} .libside{min-height:auto} .libside .recent,#pastbox{flex:none;max-height:none;overflow:visible} .drop{align-self:start} }
 
 /* projector window: lobby setting + header chip on the laptop */
 #remoteBtn.on{border-color:var(--accent);background:var(--accent-soft)}
