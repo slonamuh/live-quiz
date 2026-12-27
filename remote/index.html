@@ -35,6 +35,8 @@ a.btn{display:inline-block;text-decoration:none}
 .pagenav a{padding:.25rem .7rem;border-radius:999px;text-decoration:none;color:var(--muted);font-weight:600;font-size:.9rem}
 .pagenav a[href]:hover{color:var(--ink);background:var(--soft)}
 .pagenav a[aria-current]{color:var(--accent);background:var(--accent-soft)}
+.cluebox{display:inline-flex;align-items:center;gap:.45rem;font-weight:600;cursor:pointer;min-height:2rem}
+.cluebox input{width:1.15rem;height:1.15rem;margin:0;accent-color:var(--accent);cursor:pointer}
 mark.key{background:var(--key);color:inherit;box-shadow:inset 0 -2px var(--key-line);border-radius:3px;padding:0 .1em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 /* keyboard focus: one clear ring on every page (a mouse click or a tap does not show it) */
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
@@ -146,8 +148,9 @@ function remoteLine(key, code, np, nl, me){
 
 /* Shared by the player, the phone page, self-study and the remote: the case text as HTML, with the key words marked.
    "highlights" is an optional list per case: words copied exactly from the case text. They point to the answer, so a page
-   passes them only when the answer is shown; phones get them with the reveal, never before. Needs esc(s) from the page. */
+   passes them only after the answer (teacher's screen and self-study: when the Clues checkbox is ticked); phones get them with the reveal, never before. Needs esc(s) from the page. */
 function highlightsOf(q){ return q && Array.isArray(q.highlights) ? q.highlights.filter(function(h){ return typeof h === 'string' && h.trim(); }) : []; }
+function hasClues(q){ return markSpans(String(q && q.stem || ''), highlightsOf(q)).length > 0; }      // only such a case gets the Clues checkbox
 function markSpans(text, list){                      // [[from, to], …] in order; touching ones become one; words that are not in the text are skipped
   var a = []; (list || []).forEach(function(h){ var i = h ? text.indexOf(h) : -1; if (i >= 0) a.push([i, i + h.length]); });
   a.sort(function(x, y){ return x[0] - y[0]; });
@@ -277,7 +280,7 @@ function draw(){
   part('main', (on ? '' : '<p class="lost">No connection to the laptop. The quiz goes on there, and this phone comes back by itself.</p>') + (isCase ? (q ? caseHtml(s, q) : '') : otherHtml(s)));
   part('live', isCase && q ? liveHtml(s, q) : '');
   tick(); document.getElementById('foot').hidden = !(s.extra || s.step);
-  part('foot', (s.extra ? '<button class="btn" id="extraBtn" data-do="extra"' + (on ? '' : ' disabled') + '>' + esc(s.extra.label) + '</button>' : '') + (s.step ? '<button id="goBtn" data-do="go"' + (on && !fresh() ? '' : ' disabled') + '>' + esc(s.step.label) + '</button>' : ''));
+  part('foot', (s.clues ? '<label class="cluebox"><input type="checkbox" id="cluesBox" data-do="clues"' + (s.clues.on ? ' checked' : '') + (on ? '' : ' disabled') + '>Clues on the big screen</label>' : '') + (s.extra ? '<button class="btn" id="extraBtn" data-do="extra"' + (on ? '' : ' disabled') + '>' + esc(s.extra.label) + '</button>' : '') + (s.step ? '<button id="goBtn" data-do="go"' + (on && !fresh() ? '' : ' disabled') + '>' + esc(s.step.label) + '</button>' : ''));
   ['head', 'scroll', 'foot'].forEach(function(id){ document.getElementById(id).inert = menu && !!s.menu.length; });      // behind the open menu nothing can be pressed
   part('sheet', menu && s.menu.length ? '<div class="shade" data-do="close"><div class="sheet" role="dialog" aria-label="More buttons">' + s.menu.map(function(m){ var end = m.c === 'end'; return '<button class="btn' + (end ? (sure ? ' armed' : ' danger') : '') + '" data-menu="' + esc(m.c) + '">' + esc(end && sure ? 'Tap again: ' + m.label : m.label) + '</button>'; }).join('') + '<button class="btn" data-do="close">Close</button></div></div>' : '');
 }
@@ -309,6 +312,7 @@ document.addEventListener('click', function(e){
   if (a === 'close' && b.className === 'shade' && e.target !== b) return;
   if (m === 'end' && !sure) sure = true; else if (m) { doIt(m); menu = sure = false; }
   else if (a === 'go') { if (!fresh() && st.step) doIt(st.step.c); return; }
+  else if (a === 'clues') { e.preventDefault(); if (st.clues) doIt('clues'); return; }      // the tick follows the laptop's answer
   else if (a === 'extra') { doIt(st.extra.c); return; }
   else if (a === 'menu') { menu = true; sure = false; } else if (a === 'close') menu = false;
   else if (a === 'show') show = true; else if (a === 'hide') show = long = false; else if (a === 'long') long = !long; else if (a === 'whole') whole = !whole;

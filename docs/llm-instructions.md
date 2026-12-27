@@ -65,7 +65,7 @@ The JSON is read by a program. It must be valid JSON and follow the format exact
 - `explain`: 2–4 sentences saying why the answer is correct. Name the condition, the decisive clue in the stem, and the principle or mechanism.
 - `why`: one line for **every wrong option** (up to about 30 words): the clue in the stem that rules it out, and the patient in whom it would be right, e.g. `"B": "Folate deficiency causes macrocytic anemia without neuropathy, as in a patient taking methotrexate; this patient's MCV is normal."`
 - `objective`: one sentence, the take-home point a student should remember.
-- `highlights`: the **important words of the stem**, marked in the case after the answer is shown, so that students see which findings lead to it.
+- `highlights`: the case's **clues**: the important words of the stem. After the answer is shown, a **Clues** checkbox marks them in the case, so that students see which findings lead to it.
   - 2–4 pieces per case, short (about 2–8 words each), never a whole sentence. Choose only the findings that decide the answer: the ones `explain` uses, not routine normal values, age or sex unless they decide it.
   - Copy each piece **word for word** from the stem (same capitals, numbers and punctuation), from one line, without the `• `. Each piece must appear only once in the stem; if it appears twice, copy a few more words around it.
   - Do not mark anything in the stem itself (no `**`, no capitals): the words before the answer must give no hint.

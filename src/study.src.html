@@ -472,7 +472,12 @@ function fig(id, cap){
   var im = cur && cur.rec.pack.images || {}; if (!id || typeof im[id] !== 'string') return '';
   return '<figure class="qimg"><img src="' + esc(im[id]) + '" alt="' + esc(cap || 'Picture') + '" data-zoom onclick="void 0">' + (cap ? '<figcaption>' + esc(cap) + '</figcaption>' : '') + '</figure>';
 }
-function caseHtml(q, shown){ return '<div class="stem">' + stemHtml(q.stem, shown ? highlightsOf(q) : []) + '</div>' + fig(q.image, q.imageCaption) + '<p class="lead">' + esc(q.lead) + '</p>'; }
+/* The Clues checkbox: only after the answer, and only in a case that has clues. It stays ticked for this case until it is answered again. */
+var cluesAt = '';
+function clueKey(){ return cur.rec.key + ':' + cur.qi; }
+function cluesOn(){ return cluesAt === clueKey(); }
+function cluesBox(q){ return hasClues(q) ? '<label class="cluebox"><input type="checkbox" id="cluesBox"' + (cluesOn() ? ' checked' : '') + '>Clues</label>' : ''; }
+function caseHtml(q, shown){ return '<div class="stem">' + stemHtml(q.stem, shown && cluesOn() ? highlightsOf(q) : []) + '</div>' + (shown ? cluesBox(q) : '') + fig(q.image, q.imageCaption) + '<p class="lead">' + esc(q.lead) + '</p>'; }
 function answerHtml(q, mine){                     // the answer, the options marked, the explanation
   var ls = letters(q.options.length);
   var opts = '<div class="opts">' + q.options.map(function(o, i){ var l = ls[i];
@@ -627,7 +632,7 @@ var ICON = (function(){
   };
 })();
 function nbStem(q, p){                               // the question ends the text, as in the real exam; the key words are marked with the answer
-  var stem = stemHtml(q.stem, p.mode === 'practice' && p.answers[cur.qi] ? highlightsOf(q) : []), lead = esc(q.lead);
+  var stem = stemHtml(q.stem, p.mode === 'practice' && p.answers[cur.qi] && cluesOn() ? highlightsOf(q) : []), lead = esc(q.lead);
   return /<\/p>$/.test(stem) ? stem.slice(0, -4) + ' ' + lead + '</p>' : stem + '<p>' + lead + '</p>';
 }
 function nbDraw(q, p, n){
@@ -650,7 +655,7 @@ function nbDraw(q, p, n){
 }
 function nbArea(q, p){                               // the options, the button under them and, in Practice, the answer
   var qi = cur.qi, last = p.i >= cur.rec.n - 1, prac = p.mode === 'practice', mine = p.answers[qi], shown = prac && mine;
-  return '<div class="nbopts" id="opts" role="radiogroup" aria-label="Options">' + nbmeOpts(q, p, qi) + '</div>' + (shown ? verdictHtml(q, mine) : '') +
+  return (shown ? cluesBox(q) : '') + '<div class="nbopts" id="opts" role="radiogroup" aria-label="Options">' + nbmeOpts(q, p, qi) + '</div>' + (shown ? verdictHtml(q, mine) : '') +
     (prac && !mine ? '<button type="button" class="nbgo" id="nbGo" data-do="submit"' + (sel ? '' : ' disabled') + '>Submit Answer</button>' : go('nbGo')) +
     (shown ? explainHtml(q, mine) + '<p class="nbafter">' + go('nbGo2') + '</p>' : '');
   function go(id){                                    // twice in Practice: under the verdict, and at the end of the explanation
@@ -792,11 +797,11 @@ function pick(l){
 function submit(){
   countTime();
   var rec = cur.rec, p = progOf(rec), r = p && (cur.re ? p.re : p), qi = cur.qi, exam = p && !cur.re && p.mode === 'exam'; if (!r || !sel || (r.answers[qi] && !exam)) return;
-  r.answers[qi] = sel;
+  r.answers[qi] = sel; cluesAt = '';
   if (cur.re && sel === rec.pack.questions[qi].answer) p.miss = missOf(rec, p).filter(function(i){ return i !== qi; });
   progSave(rec, p);
   if (exam) return goTo(p.i + 1);
-  if (!cur.re && isNbme(p)) { if (p.pick) { delete p.pick[qi]; progSave(rec, p); } document.getElementById('nbText').innerHTML = nbStem(rec.pack.questions[qi], p); drawMarks(p); document.getElementById('nbArea').innerHTML = nbArea(rec.pack.questions[qi], p); nbStatus(); document.getElementById('nbGo').focus({ preventScroll: true }); }
+  if (!cur.re && isNbme(p)) { if (p.pick) { delete p.pick[qi]; progSave(rec, p); } document.getElementById('nbArea').innerHTML = nbArea(rec.pack.questions[qi], p); nbStatus(); document.getElementById('nbGo').focus({ preventScroll: true }); }
   else showCase();
   drawClock();
   var v = document.getElementById('verdict'), b = v && v.getBoundingClientRect();   // bring the verdict into view only when it is not
@@ -951,7 +956,11 @@ document.addEventListener('click', function(e){
 }, true);
 document.addEventListener('contextmenu', function(e){ var o = e.target.closest('.nbopts .opt'); if (o) { e.preventDefault(); nbmeSet(o.getAttribute('data-pick'), true); } });
 document.addEventListener('input', function(e){ if (e.target.id === 'nbNote') saveNote(e.target.value); });
-document.addEventListener('change', function(e){ if (e.target.id === 'nbMark') flag(); if (e.target.name === 'order') store.set(ORDER, e.target.value); if (e.target.name === 'mode') document.getElementById('nbmeTime').textContent = nbmeTime(chosenMode(), cur.rec.n); if (e.target.id === 'nbme') store.set(NBME, e.target.checked); if (e.target.id === 'file') { openFile(e.target.files[0]); e.target.value = ''; } });
+function drawClues(on){
+  var q = cur.rec.pack.questions[cur.qi], nb = document.getElementById('nbText'); cluesAt = on ? clueKey() : '';
+  if (nb) { nb.innerHTML = nbStem(q, progOf(cur.rec)); drawMarks(progOf(cur.rec)); } else document.querySelector('.case .stem').innerHTML = stemHtml(q.stem, on ? highlightsOf(q) : []);
+}
+document.addEventListener('change', function(e){ if (e.target.id === 'cluesBox') drawClues(e.target.checked); if (e.target.id === 'nbMark') flag(); if (e.target.name === 'order') store.set(ORDER, e.target.value); if (e.target.name === 'mode') document.getElementById('nbmeTime').textContent = nbmeTime(chosenMode(), cur.rec.n); if (e.target.id === 'nbme') store.set(NBME, e.target.checked); if (e.target.id === 'file') { openFile(e.target.files[0]); e.target.value = ''; } });
 document.getElementById('homeBtn').addEventListener('click', function(){ if (labOpen) closeLab(true); home(); });
 window.addEventListener('popstate', function(){
   if (labPopHandled) { labPopHandled = false; return; }             // Back only closed the lab values
@@ -964,7 +973,7 @@ document.addEventListener('keydown', function(e){                 // laptop: let
   else if ((k === 'ArrowLeft' || k === 'ArrowRight') && cur.view === 'case') { var n = document.getElementById(k === 'ArrowLeft' ? 'prevBtn' : 'skipBtn'); if (n && !n.disabled) { e.preventDefault(); n.click(); } }
   else if (k === 'Enter' && document.body.classList.contains('nb')) {      // Practice: Enter submits, then goes on; in an Exam it only presses the button in focus, as in the real one
     var go = document.getElementById('nbGo'), at = document.activeElement;
-    if (progOf(cur.rec).mode === 'practice' && !go.disabled && (at === document.body || at === go || at.closest('#opts'))) { e.preventDefault(); go.click(); }
+    if (progOf(cur.rec).mode === 'practice' && !go.disabled && (at === document.body || at === go || at.id === 'cluesBox' || at.closest('#opts'))) { e.preventDefault(); go.click(); }
   }
   else if (k === 'Enter') { var d = dock.querySelector('.in:not(.navrow) button:not(.alt):not(:disabled):not(#finBtn)'); if (d) { e.preventDefault(); d.click(); } }
 });

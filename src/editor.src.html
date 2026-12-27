@@ -301,7 +301,7 @@ function checkItem(it){
   ['image', 'explainImage'].forEach(k => { if (it.extra[k] && !(typeof Q.images[it.extra[k]] === 'string' && IMG_RE.test(Q.images[it.extra[k]]))) e.push('Picture “' + it.extra[k] + '” is missing from the set.'); });
   ['image', 'explainImage'].forEach(k => { const u = it.extra[k] && Q.images[it.extra[k]]; if (typeof u === 'string' && u.length > 600 * 1024) w.push('A picture is large (' + Math.round(u.length / 1024) + ' KB); phones may load it slowly. Add it again to shrink it.'); });
   it.opts.forEach((o, i) => { if (o.wi && i !== it.c && !(typeof Q.images[o.wi] === 'string' && IMG_RE.test(Q.images[o.wi]))) e.push('Picture “' + o.wi + '” (why not ' + LET[i] + ') is missing from the set.'); });
-  it.marks.filter(h => it.stem.indexOf(h) < 0).forEach(h => w.push('Highlight “' + h + '” is not in the case any more. Remove it, or mark the new words.'));
+  it.marks.filter(h => it.stem.indexOf(h) < 0).forEach(h => w.push('Clue “' + h + '” is not in the case any more. Remove it, or mark the new words.'));
   if (!it.explain.trim()) w.push('No explanation.');
   const noWhy = ls.filter((l, i) => i !== it.c && it.opts[i].t.trim() && !it.opts[i].w.trim());
   if (it.c >= 0 && noWhy.length) w.push('No “why not” for ' + noWhy.join(', ') + '.');
@@ -521,7 +521,7 @@ function renderCase(){
     checksHtml(checkItem(it)) +
     '<div class="field"><label for="stemIn">Case<span class="sub">the vignette; put each lab value on its own line starting with “• ”</span></label>' +
       '<textarea class="stem" id="stemIn" data-f="stem" spellcheck="true">' + esc(it.stem) + '</textarea>' +
-      '<div class="toolrow"><button class="btn small" data-act="bullet">Insert lab line “• ”</button><button class="btn small" data-act="mark" title="First select the words in the case">Highlight selected words</button><span class="hint" id="wc"></span></div>' +
+      '<div class="toolrow"><button class="btn small" data-act="bullet">Insert lab line “• ”</button><button class="btn small" data-act="mark" title="First select the words in the case">Mark as clues</button><span class="hint" id="wc"></span></div>' +
       '<div class="marks" id="marks">' + marksHtml(it) + '</div></div>' +
     '<div class="field"><label for="leadIn">Question line<span class="sub">ends with “?”</span></label><input type="text" id="leadIn" data-f="lead" value="' + esc(it.lead) + '" placeholder="Which of the following is the most likely …?"></div>' +
     '<div class="field"><label>Options<span class="sub">tick the correct answer; under each wrong option, say why it is wrong</span></label><div class="opts">' +
@@ -558,8 +558,8 @@ function topicLists(){
   return '<datalist id="dl0">' + opts(Array.from(new Set(FA_CHAPTERS.concat(used(0))))) + '</datalist><datalist id="dl1">' + opts(used(1)) + '</datalist><datalist id="dl2">' + opts(used(2)) + '</datalist>';
 }
 function marksHtml(it){                              // the words students see marked in the case after the answer
-  return it.marks.length ? '<span class="hint">Highlighted after the answer:</span>' + it.marks.map((h, i) => { const gone = it.stem.indexOf(h) < 0; return '<span class="markchip' + (gone ? ' gone' : '') + '"><mark class="key">' + esc(h) + '</mark>' + (gone ? ' not in the case' : '') + '<button data-munmark="' + i + '" aria-label="Remove the highlight ' + esc(h) + '" title="Remove this highlight">×</button></span>'; }).join('')
-    : '<span class="hint">To highlight the important words, select them in the case and press the button. Students see them only after the answer.</span>';
+  return it.marks.length ? '<span class="hint">Clues (shown after the answer):</span>' + it.marks.map((h, i) => { const gone = it.stem.indexOf(h) < 0; return '<span class="markchip' + (gone ? ' gone' : '') + '"><mark class="key">' + esc(h) + '</mark>' + (gone ? ' not in the case' : '') + '<button data-munmark="' + i + '" aria-label="Remove the clue ' + esc(h) + '" title="Remove this clue">×</button></span>'; }).join('')
+    : '<span class="hint">To give this case a Clues checkbox, select the important words above and press the button. The class sees them only after the answer.</span>';
 }
 /* what is selected becomes highlights: one per line, without the bullets and the spaces around */
 function markSelected(it){

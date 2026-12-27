@@ -63,7 +63,7 @@ A quiz pack is one UTF-8 JSON file, by convention named `<topic>-<NN>.quiz.json`
 | `explain` | recommended | Explanation shown at reveal (2–4 sentences). |
 | `why` | recommended | Map of each *wrong* letter → one line on why it is wrong. |
 | `objective` | recommended | Take-home sentence. |
-| `highlights` | optional | List of the important words of the case, each copied exactly from `stem`, e.g. `["hives, lip swelling and wheezing", "70/40 mm Hg"]`. They are marked in the case text, only once the answer is shown. The first place where the words appear is marked; words that are not in the case are skipped. |
+| `highlights` | optional | List of the important words of the case, each copied exactly from `stem`, e.g. `["hives, lip swelling and wheezing", "70/40 mm Hg"]`. They are the case’s clues: a case that has them gets a **Clues** checkbox once the answer is shown, which marks them in the case text; students’ phones mark them after the reveal. The first place where the words appear is marked; words that are not in the case are skipped. |
 | `topic` | optional | First Aid topic path, up to 3 names: chapter, subtopic, entry, e.g. `["Hematology and Oncology", "Lymphomas", "Hodgkin lymphoma"]`. A string `"A › B › C"` is accepted too (the editor saves it as a list). |
 | `concept` | optional | The fact tested, in a few words, e.g. `"Reed–Sternberg cells: CD15/CD30"`. |
 

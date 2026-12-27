@@ -167,7 +167,7 @@ function draw(){
   part('main', (on ? '' : '<p class="lost">No connection to the laptop. The quiz goes on there, and this phone comes back by itself.</p>') + (isCase ? (q ? caseHtml(s, q) : '') : otherHtml(s)));
   part('live', isCase && q ? liveHtml(s, q) : '');
   tick(); document.getElementById('foot').hidden = !(s.extra || s.step);
-  part('foot', (s.extra ? '<button class="btn" id="extraBtn" data-do="extra"' + (on ? '' : ' disabled') + '>' + esc(s.extra.label) + '</button>' : '') + (s.step ? '<button id="goBtn" data-do="go"' + (on && !fresh() ? '' : ' disabled') + '>' + esc(s.step.label) + '</button>' : ''));
+  part('foot', (s.clues ? '<label class="cluebox"><input type="checkbox" id="cluesBox" data-do="clues"' + (s.clues.on ? ' checked' : '') + (on ? '' : ' disabled') + '>Clues on the big screen</label>' : '') + (s.extra ? '<button class="btn" id="extraBtn" data-do="extra"' + (on ? '' : ' disabled') + '>' + esc(s.extra.label) + '</button>' : '') + (s.step ? '<button id="goBtn" data-do="go"' + (on && !fresh() ? '' : ' disabled') + '>' + esc(s.step.label) + '</button>' : ''));
   ['head', 'scroll', 'foot'].forEach(function(id){ document.getElementById(id).inert = menu && !!s.menu.length; });      // behind the open menu nothing can be pressed
   part('sheet', menu && s.menu.length ? '<div class="shade" data-do="close"><div class="sheet" role="dialog" aria-label="More buttons">' + s.menu.map(function(m){ var end = m.c === 'end'; return '<button class="btn' + (end ? (sure ? ' armed' : ' danger') : '') + '" data-menu="' + esc(m.c) + '">' + esc(end && sure ? 'Tap again: ' + m.label : m.label) + '</button>'; }).join('') + '<button class="btn" data-do="close">Close</button></div></div>' : '');
 }
@@ -199,6 +199,7 @@ document.addEventListener('click', function(e){
   if (a === 'close' && b.className === 'shade' && e.target !== b) return;
   if (m === 'end' && !sure) sure = true; else if (m) { doIt(m); menu = sure = false; }
   else if (a === 'go') { if (!fresh() && st.step) doIt(st.step.c); return; }
+  else if (a === 'clues') { e.preventDefault(); if (st.clues) doIt('clues'); return; }      // the tick follows the laptop's answer
   else if (a === 'extra') { doIt(st.extra.c); return; }
   else if (a === 'menu') { menu = true; sure = false; } else if (a === 'close') menu = false;
   else if (a === 'show') show = true; else if (a === 'hide') show = long = false; else if (a === 'long') long = !long; else if (a === 'whole') whole = !whole;
