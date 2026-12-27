@@ -5,6 +5,7 @@
 //   npm test -- ui        (or: node tests/ui.js; a picture of every screen goes to tests/output/ui/)
 const { chromium, webkit } = require('playwright');
 const { spawn } = require('child_process');
+const send = require('./lib/answer');
 const fs = require('fs'), path = require('path'), http = require('http');
 
 const ROOT = path.join(__dirname, '..');
@@ -139,7 +140,7 @@ async function live(browser, size, view) {
   await P.waitForFunction(() => document.querySelector('#joined b').textContent === '2', null, { timeout: 15000 }); await look(P, t('lobby')); await both('waiting');
   await P.click('#settingsBtn'); await P.waitForSelector('#setover #su'); await look(P, t('settings')); await P.keyboard.press('Escape'); await P.waitForSelector('#setover', { state: 'detached' });
   await P.click('#startBtn'); for (const s of S) await s.waitForSelector('.opt'); await P.waitForSelector('#left figure.qimg img'); await look(P, t('voting')); await both('case');
-  for (const [i, l] of ['C', 'A'].entries()) { await S[i].click(`.opt[data-l="${l}"]`); if (!i) await look(S[0], ph('choice')); await S[i].click('button[data-sure="1"]'); await S[i].waitForSelector('.dock .msg >> text=Answer sent', { timeout: 10000 }); }
+  for (const [i, l] of ['C', 'A'].entries()) { await S[i].click(`.opt[data-l="${l}"]`); if (!i) await look(S[0], ph('choice')); await send(S[i]); }
   await P.waitForSelector('text=Voting closed', { timeout: 10000 }); await look(P, t('voting closed')); await both('answered');
   await P.click('[data-act="reveal"]'); await P.waitForSelector('.explain'); await S[0].waitForSelector('.banner.good'); await S[1].waitForSelector('.banner.bad'); await look(P, t('explanation')); await both('explanation');
   await P.click('[data-act="end"]'); await P.click('[data-act="end"]'); await P.waitForSelector('.avg'); for (const s of S) await s.waitForSelector('.score'); await look(P, t('results')); await both('score');
