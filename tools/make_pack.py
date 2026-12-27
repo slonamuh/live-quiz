@@ -98,6 +98,15 @@ def validate(pack):
             errs.append(f'Q{i}: "topic" must be up to 3 names: chapter, subtopic, entry')
         if 'concept' in q and not isinstance(q['concept'], str):
             errs.append(f'Q{i}: "concept" must be text')
+        h = q.get('highlights')
+        if h is not None:
+            if not isinstance(h, list) or not all(isinstance(x, str) for x in h):
+                errs.append(f'Q{i}: "highlights" must be a list of words copied from the stem')
+            else:
+                for x in h:
+                    n = str(q.get('stem', '')).count(x) if x.strip() else 0
+                    if n != 1:
+                        warns.append(f'Q{i}: highlight {x!r} is ' + ('not in the stem word for word; it will not be shown' if not n else f'in the stem {n} times; only the first is marked'))
         if not q.get('explain'):
             warns.append(f'Q{i}: no explanation')
         missing = [l for l in letters if l != q.get('answer') and not (q.get('why') or {}).get(l)]

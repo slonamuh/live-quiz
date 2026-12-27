@@ -267,6 +267,7 @@ figure.qimg figcaption{color:var(--muted);font-size:.8rem;margin-top:.3rem}
 .cleft,.cright{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:.6rem}
 .cleft .opt{padding:.35rem .7rem}
 .ccase{font-size:.9rem;padding:.9rem 1.1rem}
+.ccase:not(.keys) mark.key{background:none;box-shadow:none}
 .ccase .nh{font-weight:700;font-size:.8rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:.4rem}
 .ccase figure.qimg img{max-height:26vh}
 .ccase .lead{margin-top:.6rem;font-size:.95rem}
@@ -803,7 +804,7 @@ function maybeAutoClose(){
 function imgRef(id, cap){ return id && IMAGES[id] ? { id: PACK_KEY + ':' + id, caption: cap || '', hash: IMG_HASH[id] || '' } : null; }
 function whyIds(q){ var ids = []; letters(q.options.length).forEach(function(l){ var id = l !== q.answer && (q.why || {})[l] ? whyPicOf(q, l) : ''; if (id && IMAGES[id]) ids.push(id); }); return ids; }
 function whyRefs(q){ var o = {}, n = 0; letters(q.options.length).forEach(function(l){ var id = l !== q.answer && (q.why || {})[l] ? whyPicOf(q, l) : ''; if (id && IMAGES[id]) { o[l] = imgRef(id, whyCapOf(q, l)); n++; } }); return n ? o : null; }
-function revealOf(q){ var r = { answer: q.answer, explain: q.explain || '', why: q.why || {}, objective: q.objective || '', image: imgRef(q.explainImage, q.explainCaption) }, w = whyRefs(q); if (w) r.whyImages = w; return r; }
+function revealOf(q){ var r = { answer: q.answer, explain: q.explain || '', why: q.why || {}, objective: q.objective || '', image: imgRef(q.explainImage, q.explainCaption) }, w = whyRefs(q), h = highlightsOf(q); if (w) r.whyImages = w; if (h.length) r.highlights = h; return r; }
 function caseOf(q){ return { stem: q.stem, lead: q.lead, options: q.options, image: imgRef(q.image, q.imageCaption) }; }
 function stateFor(sid){
   var st = { t:'state', v: 2, title: QUIZ.title, phase: S.phase, qi: S.qi, total: TOTAL, round: S.round, confidence: !!settings.confidence };
@@ -1274,7 +1275,7 @@ function remoteState(){
   if (S.phase === 'end') { var avg = resultSummary().avg; o.avg = avg === null ? null : Math.round(avg); }
   return o;
 }
-function remoteCase(){ var q = QUESTIONS[S.qi]; return { a:'case', qi: S.qi, stem: q.stem, lead: q.lead, options: q.options, answer: q.answer, explain: q.explain || '', why: q.why || {}, objective: q.objective || '', pic: hasImg(q.image), epic: hasImg(q.explainImage) || whyIds(q).length > 0 }; }
+function remoteCase(){ var q = QUESTIONS[S.qi]; return { a:'case', qi: S.qi, stem: q.stem, lead: q.lead, options: q.options, answer: q.answer, explain: q.explain || '', why: q.why || {}, objective: q.objective || '', highlights: highlightsOf(q), pic: hasImg(q.image), epic: hasImg(q.explainImage) || whyIds(q).length > 0 }; }
 var remoteTimer = null, remotePushed = 0;
 function pushRemote(){
   if (VIEW || !S || !remote || !remote.conn.open) return;
@@ -1468,12 +1469,7 @@ function updateLobby(){
     '<div class="joined" id="joined"><b>'+n+'</b> student'+(n===1?'':'s')+' connected</div></div>';
 }
 
-function stemHtml(stem){
-  var html = '', list = [];
-  function flush(){ if (list.length) { html += '<ul>' + list.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('') + '</ul>'; list = []; } }
-  String(stem).split('\n').forEach(function(ln){ if (ln.indexOf('• ') === 0) list.push(ln.slice(2)); else { flush(); if (ln.trim()) html += '<p>'+esc(ln)+'</p>'; } });
-  flush(); return html;
-}
+/*__STEM__*/
 // onclick="void 0" on pictures and on the QR overlay: Safari's engine turns a tap into a click only for something that can be pressed
 function figHtml(id, cap){ if (!hasImg(id)) return ''; return '<figure class="qimg"><img src="'+IMAGES[id]+'" alt="'+esc(cap || 'Image')+'" data-zoom="'+esc(id)+'" onclick="void 0" title="Click to enlarge">'+(cap ? '<figcaption>'+esc(cap)+'</figcaption>' : '')+'</figure>'; }
 function buildQuestion(){                           // the projector screen (one window, or the projector window)
@@ -1512,7 +1508,7 @@ function renderLeft(){
   if (S.phase === 'reveal' && !showStem) {
     el.innerHTML = '<div class="explain">'+explainHtml()+(VIEW ? '' : '<button class="link" data-act="togglestem">Show the case again</button>')+'</div>';
   } else {
-    el.innerHTML = '<div class="stem">'+stemHtml(q.stem)+'</div>'+figHtml(q.image, q.imageCaption)+'<p class="lead">'+esc(q.lead)+'</p>'+
+    el.innerHTML = '<div class="stem">'+stemHtml(q.stem, S.phase === 'reveal' ? highlightsOf(q) : [])+'</div>'+figHtml(q.image, q.imageCaption)+'<p class="lead">'+esc(q.lead)+'</p>'+
       (S.phase === 'reveal' && !VIEW ? '<button class="link" data-act="togglestem">Back to the explanation</button>' : '');
   }
   el.scrollTop = 0;
@@ -1573,7 +1569,7 @@ function notesHtml(){
 }
 function buildConsole(){
   var q = QUESTIONS[S.qi];
-  var kase = '<div class="card ccase" id="ccase"><div class="nh">The case</div><div class="stem">'+stemHtml(q.stem)+'</div>'+figHtml(q.image, q.imageCaption)+'<p class="lead">'+esc(q.lead)+'</p></div>';
+  var kase = '<div class="card ccase" id="ccase"><div class="nh">The case</div><div class="stem">'+stemHtml(q.stem, highlightsOf(q))+'</div>'+figHtml(q.image, q.imageCaption)+'<p class="lead">'+esc(q.lead)+'</p></div>';
   var notes = '<div class="card notes" id="notes"></div>';
   app.innerHTML =
     '<div class="screen console">'+
@@ -1599,6 +1595,7 @@ function updateConsole(){
   op.innerHTML = optsHtml(true, S.phase === 'reveal' ? 'reveal' : (ansShown() ? 'key' : ''));
   var nk = ansShown() + ':' + S.phase + ':' + topWrong(S.qi);
   if (ne && nk !== notesKey) { notesKey = nk; ne.innerHTML = notesHtml(); }
+  document.getElementById('ccase').classList.toggle('keys', ansShown());      // the marked words point to the answer: shown together with it
   updateControls(); renderProjChip();
 }
 function mainStep(){                                // the next step: the main button here and on the teacher's phone

@@ -16,6 +16,7 @@
   --accent-ink:#ffffff;      /* text on a solid accent, green or red fill */
   --good:#127040; --good-soft:#d7efe0; --bad:#b03320; --bad-soft:#f6ddd8;
   --warn:#955a0a; --warn-soft:#fbe9c6; --warn-ink:#7a4a00;
+  --key:#ffdca3; --key-line:#d98a1c;      /* key words marked in the case, after the answer */
   --font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
 }
 *{box-sizing:border-box}
@@ -34,6 +35,7 @@ a.btn{display:inline-block;text-decoration:none}
 .pagenav a{padding:.25rem .7rem;border-radius:999px;text-decoration:none;color:var(--muted);font-weight:600;font-size:.9rem}
 .pagenav a[href]:hover{color:var(--ink);background:var(--soft)}
 .pagenav a[aria-current]{color:var(--accent);background:var(--accent-soft)}
+mark.key{background:var(--key);color:inherit;box-shadow:inset 0 -2px var(--key-line);border-radius:3px;padding:0 .1em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 /* keyboard focus: one clear ring on every page (a mouse click or a tap does not show it) */
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 /* a file input kept reachable with Tab inside its button-like label */
@@ -45,7 +47,8 @@ label:has(> .vh:focus-visible){outline:3px solid var(--accent);outline-offset:2p
   :root{ --bg:#14161a; --panel:#1d2026; --ink:#eceae5; --muted:#a3a8b3; --line:#343842; --soft:#2c3038; --track:#2a2e36;
     --accent:#6f95f0; --accent-soft:#25335a; --accent-ink:#10131a;
     --good:#4cc283; --good-soft:#173826; --bad:#f07a66; --bad-soft:#40211c;
-    --warn:#e0a643; --warn-soft:#3d3015; --warn-ink:#f2c46d; }
+    --warn:#e0a643; --warn-soft:#3d3015; --warn-ink:#f2c46d;
+    --key:#5f431a; --key-line:#e0a643; }
 }
 
 html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:17px;line-height:1.45;-webkit-text-size-adjust:100%}
@@ -351,13 +354,14 @@ function caseOf(q){
   if (!q || typeof q !== 'object' || !Array.isArray(q.options) || q.options.length < 2 || q.options.length > 8) throw 0;
   return { stem: str(q.stem, 20000), lead: str(q.lead, 2000), options: q.options.map(function(x){ return str(x, 1000); }), image: imageOf(q.image) };
 }
+function keysOf(a){ if (!Array.isArray(a) || a.length > 100) throw 0; return a.map(function(x){ return str(x, 20000); }); }
 function revealOf(R){
   if (!R || typeof R !== 'object') throw 0;
   var why = {};
   if (R.why != null) { if (typeof R.why !== 'object') throw 0; Object.keys(R.why).forEach(function(k){ if (/^[A-H]$/.test(k)) why[k] = str(R.why[k], 3000); }); }
   var wim = {};
   if (R.whyImages != null) { if (typeof R.whyImages !== 'object') throw 0; Object.keys(R.whyImages).forEach(function(k){ if (/^[A-H]$/.test(k)) wim[k] = imageOf(R.whyImages[k]); }); }
-  return { answer: letter(R.answer), explain: optStr(R.explain, 20000), why: why, objective: optStr(R.objective, 3000), image: imageOf(R.image), whyImages: wim };
+  return { answer: letter(R.answer), explain: optStr(R.explain, 20000), why: why, highlights: R.highlights == null ? [] : keysOf(R.highlights), objective: optStr(R.objective, 3000), image: imageOf(R.image), whyImages: wim };
 }
 function cleanState(m){
   try {
@@ -421,12 +425,30 @@ function submit(sure){
 }
 
 /* ---------- rendering (every value is escaped) ---------- */
-function stemHtml(stem){
-  var html = '', list = [];
-  function flush(){ if (list.length) { html += '<ul>' + list.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('') + '</ul>'; list = []; } }
-  String(stem).split('\n').forEach(function(ln){ if (ln.indexOf('• ') === 0) list.push(ln.slice(2)); else { flush(); if (ln.trim()) html += '<p>'+esc(ln)+'</p>'; } });
+/* Shared by the player, the phone page, self-study and the remote: the case text as HTML, with the key words marked.
+   "highlights" is an optional list per case: words copied exactly from the case text. They point to the answer, so a page
+   passes them only when the answer is shown; phones get them with the reveal, never before. Needs esc(s) from the page. */
+function highlightsOf(q){ return q && Array.isArray(q.highlights) ? q.highlights.filter(function(h){ return typeof h === 'string' && h.trim(); }) : []; }
+function markSpans(text, list){                      // [[from, to], …] in order; touching ones become one; words that are not in the text are skipped
+  var a = []; (list || []).forEach(function(h){ var i = h ? text.indexOf(h) : -1; if (i >= 0) a.push([i, i + h.length]); });
+  a.sort(function(x, y){ return x[0] - y[0]; });
+  return a.reduce(function(out, r){ var l = out[out.length - 1]; if (l && r[0] <= l[1]) l[1] = Math.max(l[1], r[1]); else out.push(r); return out; }, []);
+}
+function markHtml(text, spans, from){                // one piece of the text, which starts at "from"
+  var html = '', at = 0, n = text.length;
+  spans.forEach(function(r){ var a = Math.max(r[0] - from, at), b = Math.min(r[1] - from, n); if (a >= b) return; html += esc(text.slice(at, a)) + '<mark class="key">' + esc(text.slice(a, b)) + '</mark>'; at = b; });
+  return html + esc(text.slice(at));
+}
+function stemHtml(stem, marks){
+  var s = String(stem), spans = markSpans(s, marks), html = '', list = [], pos = 0;
+  function flush(){ if (list.length) { html += '<ul>' + list.map(function(x){ return '<li>' + x + '</li>'; }).join('') + '</ul>'; list = []; } }
+  s.split('\n').forEach(function(ln){
+    if (ln.indexOf('• ') === 0) list.push(markHtml(ln.slice(2), spans, pos + 2)); else { flush(); if (ln.trim()) html += '<p>' + markHtml(ln, spans, pos) + '</p>'; }
+    pos += ln.length + 1;
+  });
   flush(); return html;
 }
+
 function figHtml(im){
   if (!im || !im.id) return '';
   var e = imgs[im.id], ok = e && e.data && im.hash && e.hash === im.hash;
@@ -607,7 +629,7 @@ function revealHtml(x){                               // right or wrong, the opt
   html += '<div class="card explain">' + (R.explain ? '<p style="margin-top:0">'+esc(R.explain)+'</p>' : '') + figHtml(R.image) +
     (wl.length ? '<h3>Why not the others</h3><ul class="why">' + wl.map(function(l){ return '<li'+(fin && fin.c === l ? ' class="mine"' : '')+'><b>'+l+'</b>'+esc(why[l])+figHtml((R.whyImages || {})[l])+'</li>'; }).join('') + '</ul>' : '') +
     (R.objective ? '<p class="obj"><b>Take-home:</b> '+esc(R.objective)+'</p>' : '') + '</div>';
-  html += '<details><summary>Show the case</summary><div class="stem">'+stemHtml(q.stem)+'</div>'+figHtml(q.image)+'<p class="lead">'+esc(q.lead)+'</p></details>';
+  html += '<details><summary>Show the case</summary><div class="stem">'+stemHtml(q.stem, R.highlights)+'</div>'+figHtml(q.image)+'<p class="lead">'+esc(q.lead)+'</p></details>';
   return html;
 }
 function renderDone(offline){                         // self-paced: this student has finished, or the time is up

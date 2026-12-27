@@ -65,6 +65,11 @@ The JSON is read by a program. It must be valid JSON and follow the format exact
 - `explain`: 2–4 sentences saying why the answer is correct. Name the condition, the decisive clue in the stem, and the principle or mechanism.
 - `why`: one line for **every wrong option** (up to about 30 words): the clue in the stem that rules it out, and the patient in whom it would be right, e.g. `"B": "Folate deficiency causes macrocytic anemia without neuropathy, as in a patient taking methotrexate; this patient's MCV is normal."`
 - `objective`: one sentence, the take-home point a student should remember.
+- `highlights`: the **important words of the stem**, marked in the case after the answer is shown, so that students see which findings lead to it.
+  - 2–4 pieces per case, short (about 2–8 words each), never a whole sentence. Choose only the findings that decide the answer: the ones `explain` uses, not routine normal values, age or sex unless they decide it.
+  - Copy each piece **word for word** from the stem (same capitals, numbers and punctuation), from one line, without the `• `. Each piece must appear only once in the stem; if it appears twice, copy a few more words around it.
+  - Do not mark anything in the stem itself (no `**`, no capitals): the words before the answer must give no hint.
+  - Example: `"highlights": ["four-drug regimen for pulmonary tuberculosis", "burning pain and numbness in both feet", "Mean corpuscular volume 88 μm³"]`
 - Never refer to an option by its letter in `explain`, `why` or `objective`.
 - Real drug names, standard units, First Aid terms; no invented syndromes, eponyms, statistics or studies.
 - Arrows (→ ↑ ↓) and symbols (α β γ κ λ ±) are fine.
@@ -106,6 +111,7 @@ These help the teacher choose a set and, later, read the results. The app shows 
         "D": "Albuterol suits an asthma attack with normal blood pressure; it does not treat this patient's hypotension or airway edema.",
         "E": "Montelukast is for long-term control of mild asthma or allergic rhinitis; it has no role in acute anaphylaxis."
       },
+      "highlights": ["10 minutes after eating a cookie", "diffuse hives", "audible wheezing", "Blood pressure: 70/40 mm Hg"],
       "objective": "Intramuscular epinephrine is the first treatment for anaphylaxis; antihistamines and steroids are adjuncts.",
       "topic": ["Immunology", "Hypersensitivity types", "Type I hypersensitivity"],
       "concept": "Anaphylaxis: intramuscular epinephrine first"
@@ -122,6 +128,7 @@ These help the teacher choose a set and, later, read the results. The app shows 
         "D": "Riboflavin deficiency causes cheilosis, glossitis and corneal vascularization in a malnourished patient; this patient eats a varied diet.",
         "E": "Thiamine deficiency causes neuropathy or Wernicke encephalopathy in alcohol use disorder or malnutrition; this patient rarely drinks and eats well."
       },
+      "highlights": ["four-drug regimen for pulmonary tuberculosis", "burning pain and numbness in both feet", "Mean corpuscular volume 88 μm³"],
       "objective": "Isoniazid causes vitamin B6 deficiency neuropathy; give pyridoxine with isoniazid.",
       "topic": ["Biochemistry", "Nutrition", "Vitamin B6 (pyridoxine)"],
       "concept": "Isoniazid → vitamin B6 deficiency neuropathy"
@@ -147,6 +154,7 @@ These help the teacher choose a set and, later, read the results. The app shows 
 | `answer` | One capital letter: the position of the correct option (A = first, B = second, …) |
 | `explain` | String |
 | `why` | Object whose keys are **exactly the wrong letters** (for 5 options with answer B: A, C, D, E) |
+| `highlights` | Array of 2–4 strings, each copied word for word from `stem` and found in it once (section 3.5) |
 | `objective` | String |
 | `topic` | Array of 2–3 strings: First Aid chapter, subtopic, entry (section 3.6) |
 | `concept` | String: the fact tested, a few words |
@@ -173,6 +181,7 @@ For each question:
 - [ ] Correct option not clearly the longest; not the odd one out; no word-repeat cue; no convergence
 - [ ] Exactly one best answer; facts standard and current
 - [ ] `explain`, a `why` line for every wrong option (ruling-out clue + the patient in whom it would be right), and `objective` are present; no option referred to by its letter
+- [ ] `highlights`: 2–4 short pieces, only the findings that decide the answer, each exactly as in the stem and found there once
 - [ ] No more than 5 words in a row copied from any source or example question
 - [ ] `topic` uses First Aid names (the chapter exactly as listed in section 3.6); `concept` names the fact tested in a few words
 

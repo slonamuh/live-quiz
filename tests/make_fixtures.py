@@ -50,7 +50,7 @@ o5 = ['Alpha option', 'Beta option', 'Gamma option', 'Delta option', 'Epsilon op
 pic_qs = [
     dict(stem='Test case one with a picture under it.', lead='Which option is correct?', options=o5, answer='C',
          explain='Gamma is correct in this test.', why={'A': 'a', 'B': 'b', 'D': 'd', 'E': 'e'},
-         objective='Pictures reach phones.', image='histo', imageCaption='Test histology image'),
+         objective='Pictures reach phones.', image='histo', imageCaption='Test histology image', highlights=['a picture under it']),
     dict(stem='Test case two has six options.', lead='Pick F.', options=o5 + ['Zeta option'], answer='F',
          explain='Zeta is the sixth option.', why={'A': 'a', 'B': 'b', 'C': 'c', 'D': 'd', 'E': 'e'},
          objective='Six options work.', explainImage='chart', explainCaption='Explanation chart'),

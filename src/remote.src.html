@@ -57,6 +57,7 @@ footer .btn{display:block;width:100%;min-height:48px;border-radius:12px;margin-b
 (function(){
 'use strict';
 /*__REMOTEJS__*/
+/*__STEM__*/
 var BUILD = '/*__BUILD__*/', KEY = 'livequiz-remote-v1', ID_PREFIX = 'livequiz-room-', L = 'ABCDEFGH';
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function get(){ try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch(e){ return null; } }
@@ -177,7 +178,7 @@ function part(id, html){
 }
 function caseHtml(s, q){
   var ok = L.indexOf(q.answer), why = L.split('').filter(function(l){ return l !== q.answer && q.why[l]; });
-  return (whole ? '<div class="txt">' + esc(q.stem) + '</div>' : '') + '<p class="q">' + esc(q.lead) + '</p>' + (q.pic && whole ? '<p class="muted small">The picture is on the big screen.</p>' : '') + '<button class="lnk" data-do="whole" id="wholeBtn">' + (whole ? 'Only the question' : 'Read the whole case') + '</button>' +
+  return (whole ? '<div class="txt" id="stem">' + markHtml(q.stem, markSpans(q.stem, show ? highlightsOf(q) : []), 0) + '</div>' : '') + '<p class="q">' + esc(q.lead) + '</p>' + (q.pic && whole ? '<p class="muted small">The picture is on the big screen.</p>' : '') + '<button class="lnk" data-do="whole" id="wholeBtn">' + (whole ? 'Only the question' : 'Read the whole case') + '</button>' +
     (show ? '<div class="secret" id="secret"><h2>' + esc(q.answer) + '. ' + esc(q.options[ok]) + '</h2>' + (q.explain ? '<p class="txt' + (long ? '' : ' short') + '">' + esc(q.explain) + '</p>' : '') +
       (long && why.length ? '<p><b>Why not the others</b></p>' + why.map(function(l){ return '<p><b>' + l + '.</b> ' + esc(q.why[l]) + '</p>'; }).join('') : '') + (long && q.epic ? '<p class="small">The pictures are on the big screen.</p>' : '') + (q.objective ? '<p><b>Take-home:</b> ' + esc(q.objective) + '</p>' : '') +
       '<button class="lnk" data-do="long" id="longBtn">' + (long ? 'Shorter' : 'Full explanation') + '</button><button class="lnk" data-do="hide" id="hideBtn">Hide</button></div>'
