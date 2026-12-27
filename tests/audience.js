@@ -5,6 +5,7 @@
 // Uses its own PeerJS relay (127.0.0.1:9000) and static server (127.0.0.1:8080), like tests/e2e.js.
 const { chromium } = require('playwright');
 const { spawn } = require('child_process');
+const send = require('./lib/answer');
 const fs = require('fs'), path = require('path'), http = require('http');
 
 const ROOT = path.join(__dirname, '..');
@@ -26,8 +27,7 @@ function stopAll() { for (const c of children) { try { c.kill(); } catch (e) {} 
 
 async function answer(s, l, sure) {
   await s.click(`.opt[data-l="${l}"]`);
-  await s.click(`button[data-sure="${sure ? 1 : 0}"]`);
-  await s.waitForSelector('.dock .msg >> text=Answer sent', { timeout: 10000 });
+  await send(s, sure);
 }
 async function phone(browser, url, tag) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
