@@ -157,6 +157,33 @@ async function remote(browser) {
   }
 }
 
+/* ---------- the start page with many sets and past results, in windows of all sizes: both engines ---------- */
+async function startPage(engine, name) {
+  const b = await engine.launch(), P = watch(await (await b.newContext()).newPage(), `player, many sets · ${name}`);
+  await P.goto(`${BASE}/?${PQ}`); await P.waitForSelector('#recent .hint');
+  await P.evaluate(async () => {
+    const put = (db, store, list) => new Promise((ok, no) => { const r = indexedDB.open(db); r.onerror = no; r.onsuccess = () => { const t = r.result.transaction(store, 'readwrite'); list.forEach(x => t.objectStore(store).put(x)); t.oncomplete = () => { r.result.close(); ok(); }; t.onerror = no; }; });
+    const n = [0, 1, 2, 3, 4, 5, 6, 7], title = i => `Test set ${i + 1} with quite a long name, in two or three lines`;
+    await put('livequiz', 'packs', n.map(i => ({ key: 'k' + i, title: title(i), n: 15, loadedAt: 1e12 + i, pack: { description: i % 2 ? '' : 'A placeholder description of this set that is too long for one line of the list.', questions: [] } })));
+    await put('livequiz-results', 'results', n.map(i => ({ key: 'r' + i, title: title(i), at: 1e12 + i, avg: 70, mode: 'exam', students: 12, cases: 15, ended: true, rows: [], csv: '' })));
+  });
+  await P.reload(); await P.waitForSelector('#recent .rrow'); await P.waitForSelector('#past .rrow');
+  for (const [width, height] of [[1280, 720], [960, 640], [800, 600], [735, 780], [640, 720], [420, 700], [735, 420], [1280, 420]]) {
+    await P.setViewportSize({ width, height }); const t = `player, many sets · window ${width}×${height}, ${name}`; await look(P, t);
+    const bad = await P.evaluate(() => {                                      // the parts of the page stand one under the other, inside their card
+      const out = [], R = e => e.getBoundingClientRect(), side = document.querySelector('.libside');
+      const flow = (box, list) => list.forEach((e, i) => { if (i && R(e).top < R(list[i - 1]).bottom - 1) out.push(`“${e.innerText.slice(0, 30)}” is on top of what is before it`); if (R(e).bottom > R(box).bottom + 1) out.push(`“${e.innerText.slice(0, 30)}” comes out of its card`); });
+      flow(side, [...side.children]); flow(document.getElementById('drop'), [...document.getElementById('drop').children].filter(e => e.innerText.trim()));
+      for (const l of [document.getElementById('recent'), document.getElementById('past')]) if (getComputedStyle(l).overflowY === 'visible') flow(l, [...l.children]); else if (l.clientHeight < 60) out.push(`only ${l.clientHeight} px are left for the list #${l.id}`);
+      if (R(document.querySelector('.filebtn')).bottom > innerHeight) out.push('“Choose quiz file…” is below the end of the window');
+      return out;
+    });
+    bad.forEach(x => { faults.push(`${t}: ${x}`); log('      ' + x); });
+    await P.locator('#past .rrow').last().scrollIntoViewIfNeeded(); await P.locator('#past [data-past]').last().click(); await P.waitForSelector('#pastover'); await P.keyboard.press('Escape');      // the end of the page can be reached
+  }
+  await b.close();
+}
+
 /* ---------- the live quiz: a laptop with phones (Chrome's engine) ---------- */
 async function live(browser, size, view) {
   const t = s => `player, ${s} · ${size}`, ph = s => `student, ${s} · with ${size}`;
@@ -180,6 +207,7 @@ async function live(browser, size, view) {
   start(process.execPath, [path.join(ROOT, 'node_modules/peer/dist/bin/peerjs.js'), '--port', RELAY_PORT, '--host', '127.0.0.1', '--path', '/']);
   start('python3', ['-m', 'http.server', WEB, '--bind', '127.0.0.1', '--directory', ROOT]);
   await waitUp(`http://127.0.0.1:${RELAY_PORT}/`); await waitUp(BASE + '/join/');
+  await Promise.all([startPage(chromium, 'Chrome'), startPage(webkit, 'Safari')]);
   const browser = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
   await Promise.all([study(chromium, 'Chrome'), study(webkit, 'Safari'), editor(chromium, 'Chrome').then(() => editor(webkit, 'Safari')), live(browser, 'laptop', LAPTOP).then(() => live(browser, 'projector', PROJECTOR))]);
   await Promise.all([tablet(webkit, 'Safari', 'iPad', { viewport: { width: 1180, height: 820 } }), tablet(webkit, 'Safari', 'iPad mini upright', { viewport: { width: 744, height: 1133 } }), tablet(chromium, 'Chrome', 'Android tablet upright', { viewport: { width: 800, height: 1280 } })]);
