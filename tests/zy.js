@@ -4,16 +4,18 @@ const ROOT = path.join(__dirname, '..'), WEB = process.env.LQ_WEB_PORT || '8080'
 const c = [spawn('node', [path.join(ROOT, 'node_modules/peer/dist/bin/peerjs.js'), '--port', PEER, '--host', '127.0.0.1', '--path', '/']), spawn('python3', ['-m', 'http.server', WEB, '--bind', '127.0.0.1', '--directory', ROOT], { stdio: 'ignore' })];
 (async () => {
   await new Promise(r => setTimeout(r, 3000)); const w = await webkit.launch();
+  const im = 'img[data-zoom]', E = (P, f) => P.evaluate(f);
   const ways = {
-    'tap at once': P => P.tap('img[data-zoom]'),
-    'tap after 1 s': async P => { await P.waitForTimeout(1000); await P.tap('img[data-zoom]'); },
-    'tap after a screenshot': async P => { await P.screenshot(); await P.tap('img[data-zoom]'); },
-    'tap, picture not draggable': async P => { await P.evaluate(() => { document.querySelector('img[data-zoom]').draggable = false; }); await P.tap('img[data-zoom]'); },
-    'tap, no title': async P => { await P.evaluate(() => document.querySelector('img[data-zoom]').removeAttribute('title')); await P.tap('img[data-zoom]'); },
-    'tap twice, 1 s apart': async P => { await P.tap('img[data-zoom]'); await P.waitForTimeout(1000); if (!await P.$('.zoomover.open')) await P.tap('img[data-zoom]'); },
-    'mouse click': P => P.click('img[data-zoom]')
+    'as it is': P => P.tap(im),
+    'click handler on the picture': async P => { await E(P, () => { document.querySelector('img[data-zoom]').onclick = () => {}; }); await P.tap(im); },
+    'cursor pointer': async P => { await E(P, () => { document.querySelector('img[data-zoom]').style.cursor = 'pointer'; }); await P.tap(im); },
+    'role button, tabindex': async P => { await E(P, () => { const i = document.querySelector('img[data-zoom]'); i.setAttribute('role', 'button'); i.tabIndex = 0; }); await P.tap(im); },
+    'inside a real button': async P => { await E(P, () => { const i = document.querySelector('img[data-zoom]'), b = document.createElement('button'); i.replaceWith(b); b.append(i); }); await P.tap(im); },
+    'touch-action manipulation': async P => { await E(P, () => { document.querySelector('img[data-zoom]').style.touchAction = 'manipulation'; }); await P.tap(im); },
+    'plain text': P => P.tap('.lead'),
+    'QR open (button), then close by a tap on its background (div)': async P => { await P.tap('.chip[data-act="qr"]'); await P.waitForSelector('.qrover.open'); await P.touchscreen.tap(20, 20); await P.waitForTimeout(600); console.log('   QR closed by the tap: ' + !(await P.$('.qrover.open'))); }
   };
-  for (const [name, act] of Object.entries(ways)) for (let i = 0; i < 2; i++) {
+  for (const [name, act] of Object.entries(ways)) for (let i = 0; i < 1; i++) {
     const x = await w.newContext({ viewport: { width: 1180, height: 820 }, isMobile: true, hasTouch: true }), P = await x.newPage();
     await P.goto(`http://127.0.0.1:${WEB}/?ph=127.0.0.1&pp=${PEER}&ps=0`); await P.setInputFiles('#file', path.join(ROOT, 'tests/fixtures/pictures.quiz.json')); await P.waitForSelector('.net.ok', { timeout: 30000 });
     await P.tap('#startBtn'); await P.waitForSelector('.opt');
