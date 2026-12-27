@@ -77,6 +77,24 @@ const waitHead = (p, s) => p.waitForFunction(t => document.getElementById('ht').
   await D.screenshot({ path: `${OUT}/68-time-nbme.png` });
   await D.click('#nbPause'); const w = (await run(D)).total; await D.waitForTimeout(2200); assert((await run(D)).total === w, 'Pause stops both');
 
+  log('A skipped case answered last');
+  const last = async (p, submit) => {                    // answers cases 2 and 3, then goes back to case 1
+    for (const [i, l] of [[2, 'F'], [3, 'B']]) { await p.click('#skipBtn'); await p.waitForFunction(i => new RegExp(`(Case|Item) ?${i}|${i} / 3|Case ${i} of 3`).test(document.body.innerText), i); await p.click(`#opts [data-pick="${l}"]`); await p.click(submit); await p.waitForSelector('#verdict.good'); }
+    assert(!/See results/.test(await p.innerText('body')), 'no See results on the last case while another one is not answered');
+    await p.click('#prevBtn'); await p.click('#prevBtn'); await p.waitForSelector('#verdict', { state: 'detached' }); await p.click('#opts [data-pick="C"]'); await p.click(submit); await p.waitForSelector('#verdict.good');
+  };
+  const stopped = async p => { const t = (await run(p)).total, s = await sec(p, '#setTime'); await p.waitForTimeout(2200); return (await run(p)).total === t && (await sec(p, '#setTime')) === s; };
+  const N = await open({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true });
+  await N.click('#goBtn'); await at(N, 1); await last(N, '#submitBtn');
+  assert(/See results/.test(await N.innerText('#nextBtn')), 'See results is there, on the first case too');
+  assert(await stopped(N), 'the time stops when every case is answered');
+  await N.click('#skipBtn'); await at(N, 2); assert(/See results/.test(await N.innerText('#nextBtn')) && await stopped(N), 'the other explanations can still be read, without the time');
+  await N.click('#nextBtn'); await N.waitForSelector('#score'); assert((await N.textContent('#score')) === '3 / 3', '… and the button opens the results');
+  const M = await open({ viewport: { width: 1280, height: 720 } });
+  await M.check('#nbme'); await M.click('#goBtn'); await M.waitForSelector('#nbTime #setTime'); await last(M, '#nbGo');
+  assert(/See results/.test(await M.innerText('#nbGo')) && /See results/.test(await M.innerText('#nbGo2')) && await stopped(M), 'the same in NBME style: both buttons, and the time stops');
+  await M.click('#nbGo2'); await M.waitForSelector('#score'); assert((await M.textContent('#score')) === '3 / 3', '… and it opens the results');
+
   assert(errors === 0, 'no script errors');
   log('ALL PASSED');
   await browser.close(); stopAll(); process.exit(0);
