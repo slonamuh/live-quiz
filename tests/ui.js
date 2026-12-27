@@ -128,6 +128,24 @@ async function editor(engine, name) {
   await b.close();
 }
 
+/* ---------- the teacher's phone as a remote (Chrome's engine) ---------- */
+async function remote(browser) {
+  const t = s => `remote, ${s}`, P = watch(await (await browser.newContext(LAPTOP)).newPage(), t('laptop'));
+  await P.goto(`${BASE}/?${PQ}`); await P.setInputFiles('#file', FILE); await P.waitForSelector('.net.ok', { timeout: 20000 });
+  const N = watch(await (await browser.newContext(PHONE)).newPage(), t('page')); await N.goto(`${BASE}/remote/`); await N.waitForSelector('h1'); await look(N, t('without a code'));
+  for (const [size, view] of [['phone', PHONE], ['iPhone dark', { ...IPHONE, colorScheme: 'dark' }]]) {
+    const first = size === 'phone'; await P.click('#remoteBtn'); if (!first) await P.click('[data-rem="other"]'); await P.waitForSelector('#remQr'); if (first) await look(P, t('private code · laptop'));
+    const R = watch(await (await browser.newContext(view)).newPage(), t('page')); await R.goto(await P.getAttribute('#remQr', 'data-url')); await R.waitForSelector('#no', { timeout: 20000 }); await look(R, t('number · ' + size));
+    await P.waitForSelector('#remYes'); if (first) await look(P, t('allow · laptop')); await P.click('#remYes'); await P.waitForSelector('#remOff'); if (first) await look(P, t('allowed · laptop')); await P.keyboard.press('Escape');
+    const step = async (label, title) => { await R.waitForFunction(l => { const b = document.getElementById('goBtn'); return b && !b.disabled && b.textContent.startsWith(l); }, label); await look(R, t(title + ' · ' + size)); };
+    if (first) { await step('Start quiz', 'lobby'); await R.click('#goBtn'); }
+    await step(first ? 'Close voting' : 'Next case', first ? 'voting' : 'answer on screen'); await R.click('#showBtn'); await R.click('#longBtn'); await R.click('#wholeBtn'); await look(R, t('answer shown · ' + size));
+    await R.click('#moreBtn'); await R.click('[data-menu="end"]'); await look(R, t('more buttons · ' + size)); await R.click('.sheet [data-do="close"]');
+    if (first) { await R.click('#goBtn'); await step('Reveal', 'voting closed'); await R.click('#goBtn'); await step('Next case', 'after the reveal'); }
+    else { await R.click('#moreBtn'); await R.click('[data-menu="end"]'); await R.click('[data-menu="end"]'); await R.waitForSelector('text=Quiz finished'); await look(R, t('finished · ' + size)); }
+  }
+}
+
 /* ---------- the live quiz: a laptop with phones (Chrome's engine) ---------- */
 async function live(browser, size, view) {
   const t = s => `player, ${s} · ${size}`, ph = s => `student, ${s} · with ${size}`;
@@ -144,6 +162,7 @@ async function live(browser, size, view) {
   await P.waitForSelector('text=Voting closed', { timeout: 10000 }); await look(P, t('voting closed')); await both('answered');
   await P.click('[data-act="reveal"]'); await P.waitForSelector('.explain'); await S[0].waitForSelector('.banner.good'); await S[1].waitForSelector('.banner.bad'); await look(P, t('explanation')); await both('explanation');
   await P.click('[data-act="end"]'); await P.click('[data-act="end"]'); await P.waitForSelector('.avg'); for (const s of S) await s.waitForSelector('.score'); await look(P, t('results')); await both('score');
+  if (size === 'laptop') await remote(browser);
 }
 
 (async () => {

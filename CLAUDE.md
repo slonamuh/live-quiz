@@ -16,6 +16,7 @@ Before changing how the pages talk to each other, read `docs/developer.md`. The 
   - signed state messages;
   - the phone's `cleanState` checks;
   - per-phone `stateFor`, so teacher-only fields (description, topic, concept) never reach phones;
+  - the remote control: encrypted, allowed on the laptop, one phone, only the steps on offer (`docs/developer.md`);
   - relay parameters accepted only for 127.0.0.1 or localhost.
 
   `tests/security.js` replays the known attacks.
@@ -27,6 +28,7 @@ Before changing how the pages talk to each other, read `docs/developer.md`. The 
 | --- | --- | --- |
 | `src/player.src.html` | `index.html` | teacher's laptop and its projector window |
 | `src/join.src.html` | `join/index.html` | students' phones |
+| `src/remote.src.html` | `remote/index.html` | teacher's phone, remote control |
 | `src/editor.src.html` | `editor.html` | teacher, writing sets |
 | `src/study.src.html` | `study/index.html` | students, self-study |
 | `src/study-sw.js` | `study/sw.js` | self-study without internet (never the player or the phone page) |

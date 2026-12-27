@@ -28,6 +28,7 @@ try {
   const plain = s => s.replace(/(v\d+ · )\d{4}-\d\d-\d\d/g, '$1date');                 // the build day may differ, the version may not
   for (const f of ['index.html', 'join/index.html', 'editor.html', 'study/index.html', 'study/sw.js', 'study/manifest.webmanifest', 'presenter.html'])
     assert(plain(read(TMP, f)) === plain(read(ROOT, f)), `${f} is built from the current sources (if not: npm run build, then commit)`);
+  assert(plain(read(TMP, 'remote/index.html')) === plain(read(ROOT, 'remote/index.html')), 'remote/index.html is built from the current sources, too');
   console.log('ALL PASSED');
 } catch (e) { console.error('FAILED', e); process.exitCode = 1; }
 fs.rmSync(TMP, { recursive: true, force: true });

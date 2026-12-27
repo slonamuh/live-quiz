@@ -10,6 +10,7 @@ Writes
     study/index.html  self-study for one student on one device (…/study/)
     study/sw.js, study/manifest.webmanifest   self-study without internet, and as an app on the home screen
     sets/index.json   the list of course sets in sets/ (title, description, number of cases), for self-study
+    remote/index.html the teacher's phone as a remote control (…/remote/)
     presenter.html    the player's old address: forwards to ./ (keeps ?open=, ?audience=, …)
 All are fully self-contained: the libraries are inlined, so the pages work
 without any CDN. No page may contain quiz content; the build fails if it finds
@@ -101,13 +102,16 @@ def main():
             html = html.replace('/*__' + k + '__*/', v, 1)
         return html
     player = shared(read(ROOT, 'src', 'player.src.html'))
-    player = player.replace('/*__PEERJS__*/', peerjs, 1).replace('/*__QRCODE__*/', qrlib, 1)
+    player = player.replace('/*__REMOTEJS__*/', sh('remote.js'), 1).replace('/*__PEERJS__*/', peerjs, 1).replace('/*__QRCODE__*/', qrlib, 1)
     phone = shared(read(ROOT, 'src', 'join.src.html')).replace('/*__PEERJS__*/', peerjs, 1)
+    remote = shared(read(ROOT, 'src', 'remote.src.html')).replace('/*__REMOTEJS__*/', sh('remote.js'), 1).replace('/*__PEERJS__*/', peerjs, 1)
     editor = shared(read(ROOT, 'src', 'editor.src.html'))
     study = shared(read(ROOT, 'src', 'study.src.html'))
     pages = (('index.html', player), (os.path.join('join', 'index.html'), phone), ('editor.html', editor), (os.path.join('study', 'index.html'), study), ('presenter.html', FORWARD))
     for folder in ('join', 'study'):
         os.makedirs(os.path.join(ROOT, folder), exist_ok=True)
+    pages += ((os.path.join('remote', 'index.html'), remote),)
+    os.makedirs(os.path.join(ROOT, 'remote'), exist_ok=True)
     for name, html in pages:
         if '/*__' in html:
             sys.exit(f'{name}: a placeholder was not replaced')

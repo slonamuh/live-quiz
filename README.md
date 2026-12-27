@@ -67,6 +67,19 @@ Like PowerPoint's presenter view. In the lobby press **🖥 Open projector windo
 - **Set the display to Extend, not mirror** (Windows: Win + P → Extend; Mac: System Settings → Displays, turn mirroring off). If the laptop sees only one screen it says so in red and keeps the answer hidden until you press **Show answer**.
 - Keys and a presentation clicker work in either window. Reloading either window is safe: the projector window shows a waiting screen and both find each other again. Closing the projector window brings back the normal one-screen view.
 
+### Your phone as a remote control
+
+Walk around the room and run the quiz from your own phone. The laptop stays connected to the projector.
+
+1. On the laptop press **📱 Remote** at the top and scan the **private** QR code with your phone. It is not the students' code.
+2. Your phone shows a number. If the laptop shows the same number, press **Yes, allow this phone**.
+3. The **big button** at the bottom is always the next step: Start quiz → Close voting → Reveal answer to the class → Next case. The small button above it changes too: +30 seconds, Discuss and revote. **End quiz** and the QR code are in the **⋯** menu.
+
+- **Show to me** opens the correct answer and the explanation on your phone only. It closes again at every new case. **Live results** are always there, below it; pictures are only on the big screen.
+- Only one phone can be the remote, and it works for this session only. **Remove the phone** is in the same window on the laptop.
+- If your phone loses the connection, the quiz goes on on the laptop and the phone comes back by itself. The laptop's own buttons and keys always work too.
+- Don't give this phone to students: it shows the answers.
+
 ### Keys on the teacher's screen
 
 | Key | Action |
@@ -182,6 +195,7 @@ Claude can also lay the cases out in a doc with three tabs (Questions, Answer ke
 | --- | --- |
 | `index.html` | Player for the teacher's screen, and its projector window (`?audience=…`) (built from `src/player.src.html`) |
 | `join/index.html` | Phone page (built from `src/join.src.html`) |
+| `remote/index.html` | The teacher's phone as a remote control (built from `src/remote.src.html`) |
 | `presenter.html` | The player's old address: forwards to `./` |
 | `editor.html` | Quiz editor (built from `src/editor.src.html`) |
 | `study/index.html` | Self-study page (built from `src/study.src.html`) |
