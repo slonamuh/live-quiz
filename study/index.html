@@ -637,7 +637,7 @@ function stemHtml(stem){
 }
 function fig(id, cap){
   var im = cur && cur.rec.pack.images || {}; if (!id || typeof im[id] !== 'string') return '';
-  return '<figure class="qimg"><img src="' + esc(im[id]) + '" alt="' + esc(cap || 'Picture') + '" data-zoom>' + (cap ? '<figcaption>' + esc(cap) + '</figcaption>' : '') + '</figure>';
+  return '<figure class="qimg"><img src="' + esc(im[id]) + '" alt="' + esc(cap || 'Picture') + '" data-zoom onclick="void 0">' + (cap ? '<figcaption>' + esc(cap) + '</figcaption>' : '') + '</figure>';
 }
 function caseHtml(q){ return '<div class="stem">' + stemHtml(q.stem) + '</div>' + fig(q.image, q.imageCaption) + '<p class="lead">' + esc(q.lead) + '</p>'; }
 function answerHtml(q, mine){                     // the answer, the options marked, the explanation

@@ -78,7 +78,7 @@ After the end, in either pace, a phone may ask for one case from its results wit
 
 ### The player on a tablet
 
-`TOUCH` (the main pointer is a finger) hides the projector window, which needs a second screen, and the keyboard hints; targets are at least 44 px high. The player asks for a screen wake lock while a session is open. When the page becomes visible again it reconnects at once instead of waiting for the next try. `tests/tablet.js` runs a quiz in Safari's engine by touch.
+`TOUCH` (the main pointer is a finger) hides the projector window, which needs a second screen, and the keyboard hints; targets are at least 44 px high. The player asks for a screen wake lock while a session is open. When the page becomes visible again it reconnects at once instead of waiting for the next try. `tests/tablet.js` runs a quiz in Safari's engine by touch. In Safari's engine a tap gives a click only on something that can be pressed, and a handler on the document does not count: pictures and overlays that react to a tap carry `onclick="void 0"`.
 
 ### The teacher's phone as a remote
 

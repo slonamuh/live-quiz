@@ -1059,7 +1059,7 @@ var zoomId = null;
 function showZoom(id){
   var o = document.querySelector('.zoomover');
   if (!id || !hasImg(id)) { if (o) o.classList.remove('open'); return; }
-  if (!o) { o = document.createElement('div'); o.className = 'zoomover'; o.setAttribute('data-act', 'unzoom'); o.innerHTML = '<img alt="">'; document.body.appendChild(o); }
+  if (!o) { o = document.createElement('div'); o.className = 'zoomover'; o.setAttribute('data-act', 'unzoom'); o.setAttribute('onclick', 'void 0'); o.innerHTML = '<img alt="">'; document.body.appendChild(o); }
   o.querySelector('img').src = IMAGES[id]; o.classList.add('open');
 }
 function setZoom(id){ zoomId = hasImg(id) ? id : null; showZoom(zoomId); renderProjChip(); pushView(); }
@@ -1305,7 +1305,7 @@ function qrSvg(text){
 }
 function qrOverlay(){
   var u = joinUrl();
-  return '<div class="qrover'+(qrOpen?' open':'')+'" data-act="qr"><div class="box">'+(u ? '<div class="qr">'+qrSvg(u)+'</div>' : '<p class="warn">Add the phone page address in Settings (top right of the lobby) to show a QR code.</p>')+
+  return '<div class="qrover'+(qrOpen?' open':'')+'" data-act="qr" onclick="void 0"><div class="box">'+(u ? '<div class="qr">'+qrSvg(u)+'</div>' : '<p class="warn">Add the phone page address in Settings (top right of the lobby) to show a QR code.</p>')+
     '<div>Scan to join · or enter code</div><div class="code">'+esc(S.code)+'</div><div class="check">check code <b>'+esc(checkPretty())+'</b></div><div class="url">'+esc(u)+'</div><div class="hint">Click anywhere or press Q to close</div></div></div>';
 }
 
@@ -1472,7 +1472,8 @@ function stemHtml(stem){
   String(stem).split('\n').forEach(function(ln){ if (ln.indexOf('• ') === 0) list.push(ln.slice(2)); else { flush(); if (ln.trim()) html += '<p>'+esc(ln)+'</p>'; } });
   flush(); return html;
 }
-function figHtml(id, cap){ if (!hasImg(id)) return ''; return '<figure class="qimg"><img src="'+IMAGES[id]+'" alt="'+esc(cap || 'Image')+'" data-zoom="'+esc(id)+'" title="Click to enlarge">'+(cap ? '<figcaption>'+esc(cap)+'</figcaption>' : '')+'</figure>'; }
+// onclick="void 0" on pictures and on the QR overlay: Safari's engine turns a tap into a click only for something that can be pressed
+function figHtml(id, cap){ if (!hasImg(id)) return ''; return '<figure class="qimg"><img src="'+IMAGES[id]+'" alt="'+esc(cap || 'Image')+'" data-zoom="'+esc(id)+'" onclick="void 0" title="Click to enlarge">'+(cap ? '<figcaption>'+esc(cap)+'</figcaption>' : '')+'</figure>'; }
 function buildQuestion(){                           // the projector screen (one window, or the projector window)
   app.innerHTML =
     '<div class="screen">'+
