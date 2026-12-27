@@ -429,9 +429,9 @@ function submit(sure){
 /* ---------- rendering (every value is escaped) ---------- */
 /* Shared by the player, the phone page, self-study and the remote: the case text as HTML, with the key words marked.
    "highlights" is an optional list per case: words copied exactly from the case text. They point to the answer, so a page
-   passes them only after the answer (teacher's screen and self-study: when the Clues checkbox is ticked); phones get them with the reveal, never before. Needs esc(s) from the page. */
+   passes them only after the answer (teacher's screen and self-study: when Key clues is on); phones get them with the reveal, never before. Needs esc(s) from the page. */
 function highlightsOf(q){ return q && Array.isArray(q.highlights) ? q.highlights.filter(function(h){ return typeof h === 'string' && h.trim(); }) : []; }
-function hasClues(q){ return markSpans(String(q && q.stem || ''), highlightsOf(q)).length > 0; }      // only such a case gets the Clues checkbox
+function hasClues(q){ return markSpans(String(q && q.stem || ''), highlightsOf(q)).length > 0; }      // only such a case gets the Key clues button or checkbox
 function markSpans(text, list){                      // [[from, to], …] in order; touching ones become one; words that are not in the text are skipped
   var a = []; (list || []).forEach(function(h){ var i = h ? text.indexOf(h) : -1; if (i >= 0) a.push([i, i + h.length]); });
   a.sort(function(x, y){ return x[0] - y[0]; });

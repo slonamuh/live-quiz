@@ -126,7 +126,6 @@ figure.qimg figcaption{color:var(--muted);font-size:.8rem;margin-top:.3rem}
 .tag{font-style:normal;font-size:.78rem;font-weight:700;color:var(--bad);margin-left:.3rem;white-space:nowrap}
 .obj{margin-top:1rem;padding-top:.7rem;border-top:1px dashed var(--line)}
 .link{background:none;border:0;color:var(--accent);text-decoration:underline;padding:0;margin-top:.8rem;font-size:.9rem}
-.stemrow{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem 1.6rem;margin-top:.8rem} .stemrow .link{margin-top:0}
 .controls{display:flex;align-items:center;gap:.7rem;padding:.7rem 1.4rem;border-top:1px solid var(--line);background:var(--panel)}
 .btn kbd{font:inherit;font-size:.72rem;opacity:.75;margin-left:.45rem;border:1px solid currentColor;border-radius:4px;padding:0 .3rem}
 
@@ -348,7 +347,7 @@ body.aud.idle{cursor:none}
   .btn,.btn.small,button.chip,.settings select,.settings input[type=number]{min-height:44px} .btn.small,.tsize .chip{min-width:44px} .tsize .chip{justify-content:center}
   .settings select{-webkit-appearance:none;appearance:none;padding:.3rem 2rem .3rem .8rem;border:1px solid var(--line);border-radius:10px;color:var(--ink);   /* Safari keeps its own small list otherwise */
     background:var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%235b616d' stroke-width='2'/%3E%3C/svg%3E") no-repeat right .8rem center}
-  .link,.cluebox{min-height:44px} .seg label{min-height:44px}
+  .link{min-height:44px} .seg label{min-height:44px}
 }
 </style>
 </head>
@@ -3445,8 +3444,8 @@ var actions = {
   }
 };
 function cluesOk(){ return S.phase === 'reveal' && hasClues(QUESTIONS[S.qi]); }
-function stemChanged(){ if (consoleOn()) { updateConsole(); } else renderLeft(); pushView(); pushRemote(); }
-function cluesBox(){ return cluesOk() ? '<label class="cluebox"><input type="checkbox" id="cluesBox" data-act="clues"'+(clues ? ' checked' : '')+'>Clues</label>' : ''; }
+function stemChanged(){ if (consoleOn()) updateConsole(); else { renderLeft(); updateControls(); } pushView(); pushRemote(); }
+function cluesLabel(){ return (clues ? 'Hide' : 'Show')+' key clues'; }
 function endNow(){ if (isExam() && !S.review && S.phase !== 'lobby' && !isSelf()) startReview(); else finish(); }
 function selectUrl(){ if (!qrOpen) actions.qr(); var el = document.querySelector('.qrover .url'); if (!el) return; var r = document.createRange(); r.selectNodeContents(el); var s = window.getSelection(); s.removeAllRanges(); s.addRange(r); }
 on('click', function(e){
@@ -3699,7 +3698,7 @@ function remoteState(){
   if (S.phase === 'vote' && S.deadline) o.extra = { c:'more', label:'+30 seconds' };
   if (S.phase === 'closed' && S.round === 1 && !isExam()) o.extra = { c:'revote', label:'Discuss and revote' };
   if (S.phase === 'reveal') o.extra = { c:'togglestem', label: showStem ? 'Big screen: back to the explanation' : 'Big screen: show the case again' };
-  if (cluesOk()) o.clues = { on: clues };
+  if (cluesOk()) o.clues = { c:'clues', on: clues, label: 'Big screen: '+cluesLabel().toLowerCase() };
   if (S.phase === 'run' && (S.deadline || S.timeUp)) o.extra = { c:'more5', label:'+5 minutes' };
   if (S.phase !== 'lobby' && S.phase !== 'end') {
     o.menu.push({ c:'qr', label: qrOpen ? 'Hide the QR code on the big screen' : 'Show the QR code on the big screen' });
@@ -3722,7 +3721,7 @@ function pushRemote(){
   remote.sent = key; if (S.deadline) o.left = Math.max(0, S.deadline - Date.now()); rmSend(remote, o);
 }
 function remoteDo(m){
-  var o = remoteState(), ok = [o.step, o.extra, o.clues && { c:'clues' }].concat(o.menu).some(function(x){ return x && x.c === m.c; });
+  var o = remoteState(), ok = [o.step, o.extra, o.clues].concat(o.menu).some(function(x){ return x && x.c === m.c; });
   if (ok && m.at === o.at) { if (m.c === 'end') endNow(); else actions[m.c](); }
   remote.sent = ''; pushRemote();                   // also when nothing happened: the phone then sees the step as it is now
 }
@@ -3906,9 +3905,9 @@ function updateLobby(){
 
 /* Shared by the player, the phone page, self-study and the remote: the case text as HTML, with the key words marked.
    "highlights" is an optional list per case: words copied exactly from the case text. They point to the answer, so a page
-   passes them only after the answer (teacher's screen and self-study: when the Clues checkbox is ticked); phones get them with the reveal, never before. Needs esc(s) from the page. */
+   passes them only after the answer (teacher's screen and self-study: when Key clues is on); phones get them with the reveal, never before. Needs esc(s) from the page. */
 function highlightsOf(q){ return q && Array.isArray(q.highlights) ? q.highlights.filter(function(h){ return typeof h === 'string' && h.trim(); }) : []; }
-function hasClues(q){ return markSpans(String(q && q.stem || ''), highlightsOf(q)).length > 0; }      // only such a case gets the Clues checkbox
+function hasClues(q){ return markSpans(String(q && q.stem || ''), highlightsOf(q)).length > 0; }      // only such a case gets the Key clues button or checkbox
 function markSpans(text, list){                      // [[from, to], …] in order; touching ones become one; words that are not in the text are skipped
   var a = []; (list || []).forEach(function(h){ var i = h ? text.indexOf(h) : -1; if (i >= 0) a.push([i, i + h.length]); });
   a.sort(function(x, y){ return x[0] - y[0]; });
@@ -3965,10 +3964,10 @@ function renderLeft(){
   var el = document.getElementById('left'); if (!el) return;
   var q = QUESTIONS[S.qi];
   if (S.phase === 'reveal' && !showStem) {
-    el.innerHTML = '<div class="explain">'+explainHtml()+(VIEW ? '' : '<div class="stemrow"><button class="link" data-act="togglestem">Show the case again</button>'+cluesBox()+'</div>')+'</div>';
+    el.innerHTML = '<div class="explain">'+explainHtml()+(VIEW ? '' : '<button class="link" data-act="togglestem">Show the case again</button>')+'</div>';
   } else {
     el.innerHTML = '<div class="stem">'+stemHtml(q.stem, S.phase === 'reveal' && clues ? highlightsOf(q) : [])+'</div>'+figHtml(q.image, q.imageCaption)+'<p class="lead">'+esc(q.lead)+'</p>'+
-      (S.phase === 'reveal' && !VIEW ? '<div class="stemrow"><button class="link" data-act="togglestem">Back to the explanation</button>'+cluesBox()+'</div>' : '');
+      (S.phase === 'reveal' && !VIEW ? '<button class="link" data-act="togglestem">Back to the explanation</button>' : '');
   }
   el.scrollTop = 0;
 }
@@ -4054,7 +4053,7 @@ function updateConsole(){
   op.innerHTML = optsHtml(true, S.phase === 'reveal' ? 'reveal' : (ansShown() ? 'key' : ''));
   var nk = ansShown() + ':' + S.phase + ':' + topWrong(S.qi);
   if (ne && nk !== notesKey) { notesKey = nk; ne.innerHTML = notesHtml(); }
-  document.getElementById('ccase').classList.toggle('keys', clues);      // the laptop's own copy of the case follows the Clues checkbox
+  document.getElementById('ccase').classList.toggle('keys', clues);      // the laptop's own copy of the case follows the Key clues button
   updateControls(); renderProjChip();
 }
 function mainStep(){                                // the next step: the main button here and on the teacher's phone
@@ -4084,7 +4083,7 @@ function updateControls(){
   if (S.phase === 'vote') right = (S.deadline ? '<button class="btn" data-act="more">+30 s<kbd>+</kbd></button>' : '') + go;
   else if (S.phase === 'closed' && exam) right = go;
   else if (S.phase === 'closed') right = (S.round === 1 ? '<button class="btn" data-act="revote">Discuss &amp; revote<kbd>D</kbd></button>' : '') + go;
-  else if (S.phase === 'reveal') right = (con ? cluesBox()+'<button class="btn" data-act="togglestem" id="stemBtn">'+(showStem ? 'Projector: back to the explanation' : 'Projector: show the case again')+'</button>' : '') + go;
+  else if (S.phase === 'reveal') right = (con ? '<button class="btn" data-act="togglestem" id="stemBtn">'+(showStem ? 'Projector: back to the explanation' : 'Projector: show the case again')+'</button>' : '') + (cluesOk() ? '<button class="btn" data-act="clues" id="cluesBtn">'+cluesLabel()+'</button>' : '') + go;
   el.innerHTML = left + right;
 }
 function tickTimer(displayOnly){
