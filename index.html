@@ -334,6 +334,14 @@ body.idle .fsbtn,body.fs .fsbtn{opacity:0;pointer-events:none}
 body.aud.idle{cursor:none}
 .awnote{position:fixed;left:50%;top:.8rem;transform:translateX(-50%);z-index:30;background:var(--bad-soft);color:#6b1d11;border-radius:10px;padding:.4rem .9rem;font-size:.9rem;display:none}
 .awnote.open{display:block}
+/* a tablet: bigger targets for the finger, and no keyboard hints */
+@media (pointer:coarse){
+  .btn kbd{display:none}
+  .btn,.btn.small,button.chip,.settings select,.settings input[type=number]{min-height:44px} .btn.small,.tsize .chip{min-width:44px} .tsize .chip{justify-content:center}
+  .settings select{-webkit-appearance:none;appearance:none;padding:.3rem 2rem .3rem .8rem;border:1px solid var(--line);border-radius:10px;color:var(--ink);   /* Safari keeps its own small list otherwise */
+    background:var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%235b616d' stroke-width='2'/%3E%3C/svg%3E") no-repeat right .8rem center}
+  .link{min-height:44px} .seg label{min-height:44px}
+}
 </style>
 </head>
 <body>
@@ -3018,6 +3026,7 @@ function hasImg(id){ return typeof id === 'string' && Object.prototype.hasOwnPro
 
 // VIEW: this is the projector window. It never talks to phones or saves anything; it draws the state
 // the presenter window sends (V) and forwards key presses and clicks back to it.
+var TOUCH = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches);      // a tablet: one screen, no second window
 var VIEW = MODE === 'view', V = null, offs = [];
 function on(type, fn){ document.addEventListener(type, fn); offs.push(function(){ document.removeEventListener(type, fn); }); }
 function every(fn, ms){ var t = setInterval(fn, ms); offs.push(function(){ clearInterval(t); }); }
@@ -3581,6 +3590,7 @@ function mirrorHtml(){
 }
 function renderProj(){                              // the projector window, in the lobby's bottom bar
   var el = document.getElementById('projrow'); if (!el) return;
+  if (TOUCH && !audienceOn()) { el.innerHTML = '<small id="tabletTip">The projector shows the same picture as this tablet. To see the answers alone, use <b>📱 Remote</b> with your phone.</small>'; return; }
   if (!VIEW_CH) { el.innerHTML = '<small>A projector window needs Chrome or Edge.</small>'; return; }
   el.innerHTML = audienceOn()
     ? '<span class="on">🖥 Projector window is open</span><button class="btn small" data-act="audience">Show it</button><button class="btn small" data-act="closeaud" id="closeAudBtn">Close it</button>'+
@@ -3823,7 +3833,7 @@ function settingsDialog(){                          // rarely changed things: th
         k(['Enter','Space','→'], 'Next step (a clicker’s Next button too)')+k(['D'], 'Discuss and revote (Practice)')+
         k(['+'], '30 more seconds (self-paced: 5 more minutes)')+k(['Q'], 'Show the QR code and the link full screen')+
         k(['Esc'], 'Close an enlarged picture or the QR code')+'</div>'+
-      '<h3>Before class</h3><span class="hint">Keep this tab open and the computer awake until the end. With two screens, set the display to Extend, not mirror. A− / A+ in the top bar sets the text size on the room’s screen.</span>'+
+      '<h3>Before class</h3><span class="hint">'+(TOUCH ? 'Keep this page open until the end. If you lock the tablet or open another app, the phones wait and connect again when you come back. ' : 'Keep this tab open and the computer awake until the end. With two screens, set the display to Extend, not mirror. ')+'A− / A+ in the top bar sets the text size on the room’s screen.</span>'+
       '<span class="hint" style="margin-top:.8rem">Live Quiz '+BUILD+'</span>'+
     '</div><div class="cfoot"><button class="btn primary" data-close>Done</button></div></div>';
   function close(){ document.removeEventListener('keydown', onKey); o.remove(); var b = document.getElementById('settingsBtn'); if (b) b.focus(); }
@@ -3893,7 +3903,7 @@ function buildQuestion(){                           // the projector screen (one
       '<header class="top"><div class="qnum">Case '+(S.qi+1)+'<span>of '+TOTAL+'</span></div>'+
       (S.round === 2 ? '<div class="badge r2">Round 2 · revote after discussion</div>' : '')+examBadge()+
       '<div class="spacer"></div>'+
-      (!VIEW && VIEW_CH ? '<button class="chip" data-act="audience" id="audChip" title="Open a second window for the projector; this laptop then shows a presenter view">🖥 Projector window</button>' : '')+remoteBtn('chip')+
+      (!VIEW && VIEW_CH && !TOUCH ? '<button class="chip" data-act="audience" id="audChip" title="Open a second window for the projector; this laptop then shows a presenter view">🖥 Projector window</button>' : '')+remoteBtn('chip')+
       '<button class="chip" data-act="qr" title="Show QR code (Q)">Join code <b>'+esc(S.code)+'</b></button>'+
       '<span class="chip" id="online"></span>'+tsizeHtml()+netHtml()+'</header>'+
       '<main class="grid"><section class="left" id="left"></section>'+
@@ -4067,7 +4077,7 @@ function buildRun(){
     '<div class="screen">'+
       '<header class="top"><div class="title">'+esc(QUIZ.title)+'</div><div class="badge self">Self-paced · '+(isExam() ? 'Exam' : 'Practice')+'</div>'+
       (con ? '<span class="chip proj" id="projchip"></span>' : '')+'<div class="spacer"></div>'+
-      (!VIEW && VIEW_CH && !con ? '<button class="chip" data-act="audience" id="audChip" title="Open a second window for the projector; this laptop then also shows the answer key">🖥 Projector window</button>' : '')+remoteBtn('chip')+
+      (!VIEW && VIEW_CH && !con && !TOUCH ? '<button class="chip" data-act="audience" id="audChip" title="Open a second window for the projector; this laptop then also shows the answer key">🖥 Projector window</button>' : '')+remoteBtn('chip')+
       '<button class="chip'+(qrOpen ? ' on' : '')+'" data-act="qr" id="qrchip" title="Show the QR code full screen (Q)">Join code <b>'+esc(S.code)+'</b></button>'+
       '<span class="chip" id="online"></span>'+tsizeHtml()+netHtml()+'</header>'+
       '<main class="rungrid" id="rungrid"></main>'+
@@ -4153,6 +4163,20 @@ function csvText(){
   });
   return lines.join('\n');
 }
+
+/* ---------- a screen that stays on, and coming back to it ---------- */
+var lock = null, locking = false;
+function wake(){                                    // while a session is open (where the browser allows it)
+  if (VIEW || !S || lock || locking || document.visibilityState !== 'visible' || !('wakeLock' in navigator)) return;
+  locking = true;
+  navigator.wakeLock.request('screen').then(function(l){ lock = l; locking = false; l.addEventListener('release', function(){ lock = null; }); }, function(){ locking = false; });
+}
+on('click', wake);
+on('visibilitychange', function(){                  // a tablet stops the page behind a lock screen or another app: do not wait for the next try
+  if (VIEW || !S || document.visibilityState !== 'visible') return;
+  wake(); tickTimer(false);
+  if (peer && peerStatus !== 'online' && peerStatus !== 'busy') { if (peer.destroyed) startPeer(); else if (peer.disconnected) { clearTimeout(reconnectTimer); try { peer.reconnect(); } catch(e){ startPeer(); } } }
+});
 
 /* ---------- start ---------- */
 if (VIEW) return { apply: applyView, dispose: function(){ offs.forEach(function(f){ try { f(); } catch(e){} }); offs = []; } };

@@ -76,6 +76,10 @@ After the end, in either pace, a phone may ask for one case from its results wit
 - The explanation picture is never sent to the projector before the reveal; any picture enlarged on the laptop is mirrored only if `onProjector(id)` is true at that moment.
 - No answers, keys or phone ids leave the laptop window except as the counts and letters in `view.S.answers`, which stay inside the same browser.
 
+### The player on a tablet
+
+`TOUCH` (the main pointer is a finger) hides the projector window, which needs a second screen, and the keyboard hints; targets are at least 44 px high. The player asks for a screen wake lock while a session is open. When the page becomes visible again it reconnects at once instead of waiting for the next try. `tests/tablet.js` runs a quiz in Safari's engine by touch.
+
 ### The teacher's phone as a remote
 
 `remote/` (from `src/remote.src.html`) controls the player from the teacher's own phone. It connects to the same PeerJS id as the students, but starts with `rhello` instead of `hello`, so it is never counted as a student. The page holds no quiz: the case and its answer are sent to it.
