@@ -168,6 +168,7 @@ Claude can also lay the cases out in a doc with three tabs (Questions, Answer ke
 | Phone says **This browser can't join safely** | A very old browser without the security features the check needs. | Use an up-to-date Chrome or Safari. |
 | Phone says **Can't connect? Try this** | After 15 seconds the phone still has no direct connection to the laptop. Often a **VPN**, on the phone or on the laptop, or the network is in the way. | Turn off the VPN on the phone, or switch between Wi-Fi and mobile data, then load the page again. If many phones say this, turn off any VPN on the **laptop** first. |
 | Phones join on mobile data but not on Wi-Fi | The Wi-Fi blocks direct connections. | Ask students to switch off Wi-Fi for the quiz, or ask IT to allow WebRTC. A server-based version (Firebase) is possible if this is permanent. |
+| Some phones or tablets never connect | Unknown until tested. | Open the **connection check** on the laptop: https://slonamuh.github.io/live-quiz/check/ Press **Start** and scan its QR code with those devices. It shows for each one what works and what is blocked. |
 | **Open projector window** does nothing, or a pop-up message appears | Chrome blocked the new window. | Click the blocked pop-up icon at the right end of the address bar → *Always allow pop-ups* for this site, then press the button again. |
 | The projector shows the laptop's presenter view | The display is mirrored. | Win + P → **Extend** (Mac: Displays → turn mirroring off), then drag the projector window to the projector and press **F**. |
 | A phone shows **Reconnecting…** | The phone slept or lost signal. | Nothing; it reconnects by itself and keeps its answers. |
@@ -185,6 +186,8 @@ Claude can also lay the cases out in a doc with three tabs (Questions, Answer ke
 | `presenter.html` | The player's old address: forwards to `./` |
 | `editor.html` | Quiz editor (built from `src/editor.src.html`) |
 | `study/index.html` | Self-study page (built from `src/study.src.html`) |
+| `check/index.html` | Connection check page (built from `src/check.src.html`) |
+| `relay/` | A relay for networks that block direct connections; not used by the quiz yet |
 | `sets/` | Course sets for self-study (public); `index.json` is written by the build |
 | `src/shared/` | Parts built into several pages: the shared look (colours, font, buttons), the pack checker and the lab values sheet |
 | `src/` | Page sources |

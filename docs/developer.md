@@ -80,6 +80,17 @@ After the end, in either pace, a phone may ask for one case from its results wit
 
 A phone that has not been connected for 15 seconds (`HELP_MS`, counted from `lostAt`) adds a help box to its screen (`helpHtml`). `status` `waiting` means the relay knows no player with that code, so it says to check the code; any other status means the direct connection does not open, so it names VPNs and the network. The box goes as soon as the teacher's screen is verified. `tests/connection.js` covers both, by blocking WebRTC in one phone.
 
+### The connection check and the relay
+
+`src/check.src.html` (→ `check/`) finds out which devices can reach the laptop. The laptop opens a session of its own (`livequiz-check-<code>`, a key made for this page only) and shows a QR code; each device tests the PeerJS server, a direct connection (made the way the quiz makes it) and the relay, with a message there and back, and reports through whichever way works.
+
+The relay (`relay/worker.js`, a Cloudflare Worker with one Durable Object per room) passes messages on over ordinary secure WebSockets. **The player and the phone page do not use it yet.** The frames are described at the top of the file; `src/shared/relay.js` turns them into connections that look like PeerJS ones.
+
+- A room is `<session code>-<check code>`. The laptop signs a random challenge with the session key, so nobody else can take the room. The relay does not check messages: phones must go on trusting only signed ones.
+- Its public address is in `relay/address.txt` and is built into the page; empty means "not set up yet". For local testing `?rl=<port>` uses `ws://127.0.0.1:<port>`, and only when the page itself is on 127.0.0.1 or localhost.
+- To run it on your computer: `npx wrangler dev --config relay/wrangler.jsonc --port 9100`. The page must be served from http://127.0.0.1:8000 (see `SITES` in `wrangler.jsonc`); `tests/relay.js` tests both.
+- Putting it online: [relay/README.md](../relay/README.md).
+
 ### Verifying the teacher's screen
 
 Anyone can register `livequiz-room-<code>` on the public PeerJS server while the real player is offline (laptop asleep, tab reloading). Phones therefore never trust the id; they trust a key.
@@ -121,7 +132,7 @@ Phases: `lobby → vote (round 1) → closed → [vote (round 2) → closed] →
 
 ```bash
 npm install                    # PeerJS, qrcode-generator (+ the local relay and Playwright for tests)
-python3 tools/build_pages.py   # src/player → index.html, src/join → join/index.html, src/editor → editor.html, src/study → study/index.html, + presenter.html forwarder and sets/index.json
+python3 tools/build_pages.py   # src/player → index.html, src/join → join/index.html, src/editor → editor.html, src/study → study/index.html, src/check → check/index.html, + presenter.html forwarder and sets/index.json
 ```
 
 In VS Code the same steps are tasks (*Terminal → Run Task…*): **Set up (first time)**, **Build pages** (Cmd+Shift+B), **Run all tests** and **Preview pages** (http://127.0.0.1:8000). The built pages open read-only there; change `src/` and rebuild. `CLAUDE.md` holds the project rules for Claude.
@@ -138,7 +149,7 @@ npm test                          # every suite in tests/; logs and screenshots 
 npm test -- study exam            # only these suites
 ```
 
-`tests/run.js` runs every `tests/*.js`, up to four side by side (`LQ_JOBS=1` for one at a time), and gives each its own ports in `LQ_WEB_PORT` and `LQ_RELAY_PORT`. A suite started alone uses 8080 and 9000. A suite fails if it ends with an error, checks nothing, or takes more than 5 minutes. To add one, create `tests/<name>.js`; it does not have to be listed anywhere.
+`tests/run.js` runs every `tests/*.js`, up to four side by side (`LQ_JOBS=1` for one at a time), and gives each its own ports in `LQ_WEB_PORT`, `LQ_RELAY_PORT` (PeerJS) and `LQ_WSS_PORT` (our relay). A suite started alone uses 8080, 9000 and 9100. A suite fails if it ends with an error, checks nothing, or takes more than 5 minutes. To add one, create `tests/<name>.js`; it does not have to be listed anywhere.
 
 `tests/ui.js` checks how the pages look: about 180 screens of the player, the phone page, the editor and self-study, on a phone, a laptop and a projector, in light and dark mode; self-study and the editor also in WebKit, Safari's engine. The rules are in `RULES`: nothing wider than the screen, no text cut off in a button, no button on top of another, big enough for a finger on a phone, a name for screen readers, text contrast of WCAG AA (4.5, large text 3), pictures loaded, no “undefined”. It does not compare stored pictures, because fonts differ between computers. A picture of every screen is saved in `tests/output/ui/` to look through.
 

@@ -1,4 +1,4 @@
-// How the screens look: every main screen of the four pages, on a phone, a laptop and a projector, light and dark,
+// How the screens look: every main screen of the pages, on a phone, a laptop and a projector, light and dark,
 // in the engines of Chrome and Safari. Each screen is checked by the same rules (see RULES), not against stored pictures:
 // fonts differ between computers, so pictures would fail without a real fault.
 //
@@ -145,12 +145,21 @@ async function live(browser, size, view) {
   await P.click('[data-act="end"]'); await P.click('[data-act="end"]'); await P.waitForSelector('.avg'); for (const s of S) await s.waitForSelector('.score'); await look(P, t('results')); await both('score');
 }
 
+/* ---------- the connection check, without the relay: both engines ---------- */
+async function check(browser, engine, name) {
+  const b = await engine.launch(), t = s => `connection check, ${s}, ${name}`, open = async (v, s) => watch(await (await b.newContext(v)).newPage(), t(s));
+  for (const [size, view] of [['phone', PHONE], ['laptop', LAPTOP], ['projector', PROJECTOR]]) { const p = await open(view, size); await p.goto(`${BASE}/check/`); await p.waitForSelector('#startBtn'); await look(p, t('start · ' + size)); }
+  const L = watch(await (await browser.newContext(LAPTOP)).newPage(), t('laptop')); await L.goto(`${BASE}/check/?${PQ}`); await L.click('#startBtn'); await L.waitForSelector('#mine .r.ok'); const url = await L.textContent('#url');
+  for (const [size, view] of [['phone', PHONE], ['iPhone dark', { ...IPHONE, colorScheme: 'dark' }]]) { const p = await open(view, size); await p.goto(url); await p.waitForSelector('#againBtn', { timeout: 40000 }); await look(p, t('result · ' + size)); }
+  await look(L, t('devices · laptop')); await b.close();
+}
+
 (async () => {
   start(process.execPath, [path.join(ROOT, 'node_modules/peer/dist/bin/peerjs.js'), '--port', RELAY_PORT, '--host', '127.0.0.1', '--path', '/']);
   start('python3', ['-m', 'http.server', WEB, '--bind', '127.0.0.1', '--directory', ROOT]);
   await waitUp(`http://127.0.0.1:${RELAY_PORT}/`); await waitUp(BASE + '/join/');
   const browser = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
-  await Promise.all([study(chromium, 'Chrome'), study(webkit, 'Safari'), editor(chromium, 'Chrome').then(() => editor(webkit, 'Safari')), live(browser, 'laptop', LAPTOP).then(() => live(browser, 'projector', PROJECTOR))]);
+  await Promise.all([study(chromium, 'Chrome'), study(webkit, 'Safari'), editor(chromium, 'Chrome').then(() => editor(webkit, 'Safari')), live(browser, 'laptop', LAPTOP).then(() => live(browser, 'projector', PROJECTOR)), check(browser, chromium, 'Chrome'), check(browser, webkit, 'Safari')]);
   if (faults.length) throw new Error(`${faults.length} faults on ${screens} screens:\n` + faults.join('\n'));
   log(`ALL PASSED: ${screens} screens`);
   await browser.close(); stopAll(); process.exit(0);

@@ -21,7 +21,7 @@ function stopAll() { for (const c of children) { try { c.kill(); } catch (e) {} 
 const waitHead = (p, s) => p.waitForFunction(t => document.getElementById('ht').textContent.startsWith(t), s, { timeout: 8000 });
 
 const SCREENS = { 'a small phone': { width: 360, height: 640 }, 'a small laptop': { width: 1280, height: 720 }, 'a projector': { width: 1920, height: 1080 } };
-const PAGES = [['the player', '/'], ['the phone page', '/join/'], ['the editor', '/editor.html'], ['self-study', '/study/']];
+const PAGES = [['the player', '/'], ['the phone page', '/join/'], ['the editor', '/editor.html'], ['self-study', '/study/'], ['the connection check', '/check/']];
 
 (async () => {
   children.push(spawn('python3', ['-m', 'http.server', WEB, '--bind', '127.0.0.1', '--directory', ROOT], { cwd: ROOT, stdio: 'ignore' }));
