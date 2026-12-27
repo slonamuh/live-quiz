@@ -128,6 +128,17 @@ async function editor(engine, name) {
   await b.close();
 }
 
+/* ---------- the player on a tablet: both engines ---------- */
+async function tablet(engine, name, size, view) {
+  const b = await engine.launch(), t = s => `player, ${s} · ${size}, ${name}`, P = watch(await (await b.newContext({ ...view, isMobile: true, hasTouch: true })).newPage(), t('page'));
+  await P.goto(`${BASE}/?${PQ}`); await P.waitForSelector('#file', { state: 'attached' }); await look(P, t('start'));
+  await P.setInputFiles('#file', FILE); await P.waitForSelector('.net.ok', { timeout: 20000 }); await look(P, t('lobby'));
+  await P.tap('#remoteBtn'); await P.waitForSelector('#remQr'); await look(P, t('remote')); await P.tap('[data-close]'); await P.tap('#settingsBtn'); await P.waitForSelector('#setover'); await look(P, t('settings')); await P.tap('#setover [data-close]');
+  await P.tap('#startBtn'); await P.waitForSelector('.opt'); await look(P, t('voting')); await P.tap('img[data-zoom]'); await P.waitForSelector('.zoomover.open'); await P.tap('.zoomover');
+  await P.tap('.chip[data-act="qr"]'); await P.waitForSelector('.qrover.open'); await look(P, t('QR code')); await P.tap('.qrover'); await P.tap('[data-act="close"]'); await P.waitForSelector('[data-act="reveal"]'); await look(P, t('voting closed'));
+  await P.tap('[data-act="reveal"]'); await P.waitForSelector('.explain'); await look(P, t('explanation')); await P.tap('[data-act="end"]'); await P.tap('[data-act="end"]'); await P.waitForSelector('.avg'); await look(P, t('results')); await b.close();
+}
+
 /* ---------- the teacher's phone as a remote (Chrome's engine) ---------- */
 async function remote(browser) {
   const t = s => `remote, ${s}`, P = watch(await (await browser.newContext(LAPTOP)).newPage(), t('laptop'));
@@ -171,6 +182,7 @@ async function live(browser, size, view) {
   await waitUp(`http://127.0.0.1:${RELAY_PORT}/`); await waitUp(BASE + '/join/');
   const browser = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
   await Promise.all([study(chromium, 'Chrome'), study(webkit, 'Safari'), editor(chromium, 'Chrome').then(() => editor(webkit, 'Safari')), live(browser, 'laptop', LAPTOP).then(() => live(browser, 'projector', PROJECTOR))]);
+  await Promise.all([tablet(webkit, 'Safari', 'iPad', { viewport: { width: 1180, height: 820 } }), tablet(webkit, 'Safari', 'iPad mini upright', { viewport: { width: 744, height: 1133 } }), tablet(chromium, 'Chrome', 'Android tablet upright', { viewport: { width: 800, height: 1280 } })]);
   if (faults.length) throw new Error(`${faults.length} faults on ${screens} screens:\n` + faults.join('\n'));
   log(`ALL PASSED: ${screens} screens`);
   await browser.close(); stopAll(); process.exit(0);

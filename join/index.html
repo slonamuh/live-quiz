@@ -430,7 +430,7 @@ function stemHtml(stem){
 function figHtml(im){
   if (!im || !im.id) return '';
   var e = imgs[im.id], ok = e && e.data && im.hash && e.hash === im.hash;
-  var inner = ok ? '<img src="'+esc(e.data)+'" alt="'+esc(im.caption || 'Image')+'" data-zoom>' : '<div class="imgload">'+(e && e.data ? 'Picture could not be verified' : 'Loading image…')+'</div>';
+  var inner = ok ? '<img src="'+esc(e.data)+'" alt="'+esc(im.caption || 'Image')+'" data-zoom onclick="void 0">' : '<div class="imgload">'+(e && e.data ? 'Picture could not be verified' : 'Loading image…')+'</div>';
   return '<figure class="qimg">' + inner + (im.caption ? '<figcaption>'+esc(im.caption)+'</figcaption>' : '') + '</figure>';
 }
 function setDock(html, nav){

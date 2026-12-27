@@ -80,6 +80,14 @@ Walk around the room and run the quiz from your own phone. The laptop stays conn
 - If your phone loses the connection, the quiz goes on on the laptop and the phone comes back by itself. The laptop's own buttons and keys always work too.
 - Don't give this phone to students: it shows the answers.
 
+### Without a laptop: an iPad or another tablet
+
+Open the player in Safari or Chrome on the tablet and run the quiz as usual.
+
+- **The quiz file:** press *Choose quiz file…* and pick it in the Files app (Google Drive appears there when the Drive app is installed).
+- **The projector shows the same picture as the tablet**, so the answer stays hidden until you reveal it. To see the answers alone, use **📱 Remote** with your phone.
+- The screen stays on by itself during a session. Don't lock the tablet or open another app during the quiz: the phones then wait, and connect again when you come back.
+
 ### Keys on the teacher's screen
 
 | Key | Action |
