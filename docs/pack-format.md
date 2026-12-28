@@ -63,6 +63,7 @@ A quiz pack is one UTF-8 JSON file, by convention named `<topic>-<NN>.quiz.json`
 | `explain` | recommended | Explanation shown at reveal (2–4 sentences). |
 | `why` | recommended | Map of each *wrong* letter → one line on why it is wrong. |
 | `objective` | recommended | Take-home sentence. |
+| `highlights` | optional | List of the important words of the case, each copied exactly from `stem`, e.g. `["hives, lip swelling and wheezing", "70/40 mm Hg"]`. They are the case’s clues: a case that has them gets a **Show key clues** button (self-study: a **Key clues** checkbox) once the answer is shown, which marks them in the case text; students’ phones mark them after the reveal. The first place where the words appear is marked; words that are not in the case are skipped. |
 | `topic` | optional | First Aid topic path, up to 3 names: chapter, subtopic, entry, e.g. `["Hematology and Oncology", "Lymphomas", "Hodgkin lymphoma"]`. A string `"A › B › C"` is accepted too (the editor saves it as a list). |
 | `concept` | optional | The fact tested, in a few words, e.g. `"Reed–Sternberg cells: CD15/CD30"`. |
 
@@ -73,7 +74,7 @@ A quiz pack is one UTF-8 JSON file, by convention named `<topic>-<NN>.quiz.json`
 
 ## Rules the player enforces
 
-A pack is rejected, with a message naming the question, if: there are no questions; a question has no `stem` or `lead`; it has fewer than 2 or more than 8 options, or an empty option; `answer` is not one of its letters; a picture id is missing from `images`; or a picture is not an embedded image; or `description` or `concept` is not text, or `topic` is not up to 3 names. Missing explanations are allowed (the lobby shows a warning, and the reveal simply shows the answer).
+A pack is rejected, with a message naming the question, if: there are no questions; a question has no `stem` or `lead`; it has fewer than 2 or more than 8 options, or an empty option; `answer` is not one of its letters; a picture id is missing from `images`; or a picture is not an embedded image; or `description` or `concept` is not text, or `topic` is not up to 3 names; or `highlights` is not a list of texts. Missing explanations are allowed (the lobby shows a warning, and the reveal simply shows the answer).
 
 ## Pictures
 
@@ -90,4 +91,4 @@ python3 tools/make_pack.py embed my-quiz.quiz.json
 python3 tools/make_pack.py check my-quiz.quiz.json
 ```
 
-It reports what the player would reject, plus writing warnings: missing explanations or "why not" lines, an unbalanced answer key, and a correct option that is clearly the longest (a test-wise cue).
+It reports what the player would reject, plus writing warnings: missing explanations or "why not" lines, an unbalanced answer key, highlights that are not in the case word for word, and a correct option that is clearly the longest (a test-wise cue).

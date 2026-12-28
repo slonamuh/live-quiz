@@ -86,6 +86,11 @@ textarea,.field input[type=text]{width:100%;padding:.55rem .7rem;border:1px soli
 textarea{min-height:3.2rem;line-height:1.45;overflow:hidden}
 textarea.stem{min-height:9rem}
 textarea:focus,input:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+.marks{display:flex;gap:.4rem;align-items:center;margin-top:.45rem;flex-wrap:wrap;font-size:.9rem}
+.markchip{display:inline-flex;align-items:center;gap:.3rem;min-width:0;max-width:100%}
+.markchip.gone{color:var(--bad)}
+.markchip button{border:0;background:none;color:var(--muted);font:inherit;font-size:1.1rem;line-height:1;min-width:26px;min-height:26px;cursor:pointer}
+.markchip button:hover{color:var(--bad)}
 .toolrow{display:flex;gap:.5rem;align-items:center;margin-top:.3rem;flex-wrap:wrap}
 .opts{display:flex;flex-direction:column;gap:.5rem}
 .optrow{border:1px solid var(--line);border-radius:11px;background:#fff;padding:.5rem .6rem;display:grid;grid-template-columns:auto 1fr auto;gap:.4rem .6rem;align-items:center}
@@ -219,7 +224,7 @@ function hash(s){ let h1 = 0xdeadbeef, h2 = 0x41c6ce57; for (let i = 0, ch; i < 
 function packKey(p){ const base = slug(p.id || p.title || 'quiz') || 'quiz'; return base + '-' + hash(JSON.stringify(p.questions) + JSON.stringify(Object.keys(p.images || {}))); }
 
 /* ---------- the quiz being edited ---------- */
-const QKEYS = ['stem', 'lead', 'options', 'answer', 'explain', 'why', 'whyImages', 'whyCaptions', 'objective', 'topic', 'concept'];
+const QKEYS = ['stem', 'lead', 'options', 'answer', 'explain', 'why', 'whyImages', 'whyCaptions', 'objective', 'topic', 'concept', 'highlights'];
 /* First Aid for the USMLE Step 1 chapter names (Sections II and III): suggested as the first topic level. */
 const FA_CHAPTERS = ['Biochemistry', 'Immunology', 'Microbiology', 'Pathology', 'Pharmacology', 'Public Health Sciences',
   'Cardiovascular', 'Endocrine', 'Gastrointestinal', 'Hematology and Oncology', 'Musculoskeletal, Skin, and Connective Tissue',
@@ -234,9 +239,9 @@ let sourceKey = null;   // the "Recent sets" entry this came from
 let dirty = false;
 let armed = '';         // a destructive button waiting for its second click
 
-/* Item = { stem, lead, opts: [{ t, w, wi ("why not" picture id), wc (its caption) }], c (correct index or -1), explain, objective, topic: [chapter, subtopic, entry], concept,
+/* Item = { stem, lead, opts: [{ t, w, wi ("why not" picture id), wc (its caption) }], c (correct index or -1), explain, objective, topic: [chapter, subtopic, entry], concept, marks: [words copied from the case],
            extra: {image, imageCaption, …, unknown fields} } */
-function blankItem(){ return { stem: '', lead: '', opts: [0,1,2,3,4].map(() => ({ t: '', w: '' })), c: -1, explain: '', objective: '', topic: ['', '', ''], concept: '', extra: {} }; }
+function blankItem(){ return { stem: '', lead: '', opts: [0,1,2,3,4].map(() => ({ t: '', w: '' })), c: -1, explain: '', objective: '', topic: ['', '', ''], concept: '', marks: [], extra: {} }; }
 function fromPack(p){
   const meta = {}, images = (p.images && typeof p.images === 'object' && !Array.isArray(p.images)) ? Object.assign({}, p.images) : {};
   Object.keys(p).forEach(k => { if (k !== 'questions' && k !== 'images') meta[k] = p[k]; });
@@ -249,7 +254,7 @@ function fromPack(p){
     const extra = {};
     Object.keys(q).forEach(k => { if (QKEYS.indexOf(k) < 0) extra[k] = q[k]; });
     return { stem: str(q.stem), lead: str(q.lead), opts: opts.map((t, i) => { const o = { t: t, w: str(why[LET[i]]) }; if (str(wimg[LET[i]])) { o.wi = wimg[LET[i]]; if (str(wcap[LET[i]])) o.wc = wcap[LET[i]]; } return o; }), c: LET.slice(0, opts.length).indexOf(q.answer),
-             explain: str(q.explain), objective: str(q.objective), topic: topicIn(q.topic), concept: str(q.concept), extra: extra };
+             explain: str(q.explain), objective: str(q.objective), topic: topicIn(q.topic), concept: str(q.concept), marks: Array.isArray(q.highlights) ? q.highlights.map(str).filter(h => h.trim()) : [], extra: extra };
   });
   return { meta: meta, images: images, items: items };
 }
@@ -270,6 +275,7 @@ function toPack(){
     const tp = it.topic.map(x => x.trim()); while (tp.length && !tp[tp.length - 1]) tp.pop();
     if (tp.length) q.topic = tp;
     if (it.concept.trim()) q.concept = it.concept.trim();
+    if (it.marks.length) q.highlights = it.marks.slice();
     Object.keys(it.extra).forEach(k => { q[k] = it.extra[k]; });
     return q;
   });
@@ -295,6 +301,7 @@ function checkItem(it){
   ['image', 'explainImage'].forEach(k => { if (it.extra[k] && !(typeof Q.images[it.extra[k]] === 'string' && IMG_RE.test(Q.images[it.extra[k]]))) e.push('Picture “' + it.extra[k] + '” is missing from the set.'); });
   ['image', 'explainImage'].forEach(k => { const u = it.extra[k] && Q.images[it.extra[k]]; if (typeof u === 'string' && u.length > 600 * 1024) w.push('A picture is large (' + Math.round(u.length / 1024) + ' KB); phones may load it slowly. Add it again to shrink it.'); });
   it.opts.forEach((o, i) => { if (o.wi && i !== it.c && !(typeof Q.images[o.wi] === 'string' && IMG_RE.test(Q.images[o.wi]))) e.push('Picture “' + o.wi + '” (why not ' + LET[i] + ') is missing from the set.'); });
+  it.marks.filter(h => it.stem.indexOf(h) < 0).forEach(h => w.push('Key clue “' + h + '” is not in the case any more. Remove it, or mark the new words.'));
   if (!it.explain.trim()) w.push('No explanation.');
   const noWhy = ls.filter((l, i) => i !== it.c && it.opts[i].t.trim() && !it.opts[i].w.trim());
   if (it.c >= 0 && noWhy.length) w.push('No “why not” for ' + noWhy.join(', ') + '.');
@@ -514,7 +521,8 @@ function renderCase(){
     checksHtml(checkItem(it)) +
     '<div class="field"><label for="stemIn">Case<span class="sub">the vignette; put each lab value on its own line starting with “• ”</span></label>' +
       '<textarea class="stem" id="stemIn" data-f="stem" spellcheck="true">' + esc(it.stem) + '</textarea>' +
-      '<div class="toolrow"><button class="btn small" data-act="bullet">Insert lab line “• ”</button><span class="hint" id="wc"></span></div></div>' +
+      '<div class="toolrow"><button class="btn small" data-act="bullet">Insert lab line “• ”</button><button class="btn small" data-act="mark" title="First select the words in the case">Mark as key clues</button><span class="hint" id="wc"></span></div>' +
+      '<div class="marks" id="marks">' + marksHtml(it) + '</div></div>' +
     '<div class="field"><label for="leadIn">Question line<span class="sub">ends with “?”</span></label><input type="text" id="leadIn" data-f="lead" value="' + esc(it.lead) + '" placeholder="Which of the following is the most likely …?"></div>' +
     '<div class="field"><label>Options<span class="sub">tick the correct answer; under each wrong option, say why it is wrong</span></label><div class="opts">' +
       it.opts.map((o, i) => '<div class="optrow' + (i === it.c ? ' correct' : '') + '">' +
@@ -549,6 +557,21 @@ function topicLists(){
   const opts = a => a.map(v => '<option value="' + esc(v) + '">').join('');
   return '<datalist id="dl0">' + opts(Array.from(new Set(FA_CHAPTERS.concat(used(0))))) + '</datalist><datalist id="dl1">' + opts(used(1)) + '</datalist><datalist id="dl2">' + opts(used(2)) + '</datalist>';
 }
+function marksHtml(it){                              // the words students see marked in the case after the answer
+  return it.marks.length ? '<span class="hint">Key clues (shown after the answer):</span>' + it.marks.map((h, i) => { const gone = it.stem.indexOf(h) < 0; return '<span class="markchip' + (gone ? ' gone' : '') + '"><mark class="key">' + esc(h) + '</mark>' + (gone ? ' not in the case' : '') + '<button data-munmark="' + i + '" aria-label="Remove the clue ' + esc(h) + '" title="Remove this clue">×</button></span>'; }).join('')
+    : '<span class="hint">Key clues: select the important words of the case above and press the button. The class sees them only after the answer.</span>';
+}
+/* what is selected becomes highlights: one per line, without the bullets and the spaces around */
+function markSelected(it){
+  const ta = document.getElementById('stemIn'); let at = ta.selectionStart, twice = false; const add = [];
+  ta.value.slice(at, ta.selectionEnd).split('\n').forEach(ln => {
+    const h = ln.replace(/^\s*(•\s*)?/, '').trimEnd(), pos = at + ln.indexOf(h); at += ln.length + 1; if (!h) return;
+    if (ta.value.indexOf(h) !== pos) twice = true; else if (it.marks.indexOf(h) < 0) add.push(h);      // a highlight is found by its words: the first place in the case counts
+  });
+  if (twice) return toast('These words are also earlier in the case. Select a few more words around them.');
+  if (!add.length) return toast('First select the important words in the case, then press this button.');
+  it.marks = it.marks.concat(add).sort((a, b) => it.stem.indexOf(a) - it.stem.indexOf(b)); changed(true);
+}
 function autosize(t){ t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; }
 function wordCount(){ const el = document.getElementById('wc'); if (el) { const n = (Q.items[cur].stem.match(/\S+/g) || []).length; el.textContent = n + ' words (exam cases: about 60–140)'; } }
 
@@ -564,7 +587,7 @@ document.addEventListener('input', e => {
   else if (t.hasAttribute('data-cap')) { const k = t.getAttribute('data-cap'); if (t.value.trim()) it.extra[k] = t.value; else delete it.extra[k]; }
   else if (t.hasAttribute('data-wcap')) { const o = it.opts[+t.getAttribute('data-wcap')]; if (t.value.trim()) o.wc = t.value; else delete o.wc; }
   else return;
-  if (t.getAttribute('data-f') === 'stem') wordCount();
+  if (t.getAttribute('data-f') === 'stem') { wordCount(); if (it.marks.length) document.getElementById('marks').innerHTML = marksHtml(it); }
   changed(false);
 });
 document.addEventListener('change', e => {
@@ -582,7 +605,9 @@ document.addEventListener('click', e => {
   if (b.hasAttribute('data-pic-add')) { pickPicture(b.getAttribute('data-pic-add')); return; }
   if (b.hasAttribute('data-pic-del')) { removePicture(it, b.getAttribute('data-pic-del')); changed(true); return; }
   if (b.hasAttribute('data-odel')) { const i = +b.getAttribute('data-odel'), gone = it.opts.splice(i, 1)[0]; if (it.c === i) it.c = -1; else if (it.c > i) it.c--; if (gone && gone.wi && !imageUsed(gone.wi)) delete Q.images[gone.wi]; changed(true); return; }
+  if (b.hasAttribute('data-munmark')) { it.marks.splice(+b.getAttribute('data-munmark'), 1); changed(true); return; }
   if (!act) return;
+  if (act === 'mark') { markSelected(it); return; }
   if (act === 'addopt') { it.opts.push({ t: '', w: '' }); changed(true); setTimeout(() => { const ins = document.querySelectorAll('input.otext'); if (ins.length) ins[ins.length - 1].focus(); }, 0); }
   else if (act === 'up' && cur > 0) { [Q.items[cur - 1], Q.items[cur]] = [Q.items[cur], Q.items[cur - 1]]; cur--; changed(true); }
   else if (act === 'down' && cur < Q.items.length - 1) { [Q.items[cur + 1], Q.items[cur]] = [Q.items[cur], Q.items[cur + 1]]; cur++; changed(true); }

@@ -275,13 +275,14 @@ function caseOf(q){
   if (!q || typeof q !== 'object' || !Array.isArray(q.options) || q.options.length < 2 || q.options.length > 8) throw 0;
   return { stem: str(q.stem, 20000), lead: str(q.lead, 2000), options: q.options.map(function(x){ return str(x, 1000); }), image: imageOf(q.image) };
 }
+function keysOf(a){ if (!Array.isArray(a) || a.length > 100) throw 0; return a.map(function(x){ return str(x, 20000); }); }
 function revealOf(R){
   if (!R || typeof R !== 'object') throw 0;
   var why = {};
   if (R.why != null) { if (typeof R.why !== 'object') throw 0; Object.keys(R.why).forEach(function(k){ if (/^[A-H]$/.test(k)) why[k] = str(R.why[k], 3000); }); }
   var wim = {};
   if (R.whyImages != null) { if (typeof R.whyImages !== 'object') throw 0; Object.keys(R.whyImages).forEach(function(k){ if (/^[A-H]$/.test(k)) wim[k] = imageOf(R.whyImages[k]); }); }
-  return { answer: letter(R.answer), explain: optStr(R.explain, 20000), why: why, objective: optStr(R.objective, 3000), image: imageOf(R.image), whyImages: wim };
+  return { answer: letter(R.answer), explain: optStr(R.explain, 20000), why: why, highlights: R.highlights == null ? [] : keysOf(R.highlights), objective: optStr(R.objective, 3000), image: imageOf(R.image), whyImages: wim };
 }
 function cleanState(m){
   try {
@@ -345,12 +346,7 @@ function submit(sure){
 }
 
 /* ---------- rendering (every value is escaped) ---------- */
-function stemHtml(stem){
-  var html = '', list = [];
-  function flush(){ if (list.length) { html += '<ul>' + list.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('') + '</ul>'; list = []; } }
-  String(stem).split('\n').forEach(function(ln){ if (ln.indexOf('• ') === 0) list.push(ln.slice(2)); else { flush(); if (ln.trim()) html += '<p>'+esc(ln)+'</p>'; } });
-  flush(); return html;
-}
+/*__STEM__*/
 function figHtml(im){
   if (!im || !im.id) return '';
   var e = imgs[im.id], ok = e && e.data && im.hash && e.hash === im.hash;
@@ -485,7 +481,7 @@ function revealHtml(x){                               // right or wrong, the opt
   html += '<div class="card explain">' + (R.explain ? '<p style="margin-top:0">'+esc(R.explain)+'</p>' : '') + figHtml(R.image) +
     (wl.length ? '<h3>Why not the others</h3><ul class="why">' + wl.map(function(l){ return '<li'+(fin && fin.c === l ? ' class="mine"' : '')+'><b>'+l+'</b>'+esc(why[l])+figHtml((R.whyImages || {})[l])+'</li>'; }).join('') + '</ul>' : '') +
     (R.objective ? '<p class="obj"><b>Take-home:</b> '+esc(R.objective)+'</p>' : '') + '</div>';
-  html += '<details><summary>Show the case</summary><div class="stem">'+stemHtml(q.stem)+'</div>'+figHtml(q.image)+'<p class="lead">'+esc(q.lead)+'</p></details>';
+  html += '<details><summary>Show the case</summary><div class="stem">'+stemHtml(q.stem, R.highlights)+'</div>'+figHtml(q.image)+'<p class="lead">'+esc(q.lead)+'</p></details>';
   return html;
 }
 function renderDone(offline){                         // self-paced: this student has finished, or the time is up

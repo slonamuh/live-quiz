@@ -42,6 +42,7 @@ function checkPack(p){
     if (q.whyCaptions != null && (typeof q.whyCaptions !== 'object' || Array.isArray(q.whyCaptions) || Object.keys(q.whyCaptions).some(function(l){ return typeof q.whyCaptions[l] !== 'string'; })))
       errs.push(n + 'the “why not” picture captions must be text.');
     if (q.topic != null && typeof q.topic !== 'string' && !(Array.isArray(q.topic) && q.topic.length <= 3 && q.topic.every(function(t){ return typeof t === 'string'; }))) errs.push(n + 'the topic must be up to 3 names: chapter, subtopic, entry.');
+    if (q.highlights != null && !(Array.isArray(q.highlights) && q.highlights.every(function(h){ return typeof h === 'string'; }))) errs.push(n + 'the highlights must be a list of words from the case.');
     if (q.concept != null && typeof q.concept !== 'string') errs.push(n + 'the concept must be text.');
     if (!q.explain) warns.push('Case ' + (i+1) + ' has no explanation.');
   });

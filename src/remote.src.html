@@ -57,6 +57,7 @@ footer .btn{display:block;width:100%;min-height:48px;border-radius:12px;margin-b
 (function(){
 'use strict';
 /*__REMOTEJS__*/
+/*__STEM__*/
 var BUILD = '/*__BUILD__*/', KEY = 'livequiz-remote-v1', ID_PREFIX = 'livequiz-room-', L = 'ABCDEFGH';
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function get(){ try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch(e){ return null; } }
@@ -166,7 +167,7 @@ function draw(){
   part('main', (on ? '' : '<p class="lost">No connection to the laptop. The quiz goes on there, and this phone comes back by itself.</p>') + (isCase ? (q ? caseHtml(s, q) : '') : otherHtml(s)));
   part('live', isCase && q ? liveHtml(s, q) : '');
   tick(); document.getElementById('foot').hidden = !(s.extra || s.step);
-  part('foot', (s.extra ? '<button class="btn" id="extraBtn" data-do="extra"' + (on ? '' : ' disabled') + '>' + esc(s.extra.label) + '</button>' : '') + (s.step ? '<button id="goBtn" data-do="go"' + (on && !fresh() ? '' : ' disabled') + '>' + esc(s.step.label) + '</button>' : ''));
+  part('foot', (s.clues ? '<button class="btn" id="cluesBtn" data-do="clues"' + (on ? '' : ' disabled') + '>' + esc(s.clues.label) + '</button>' : '') + (s.extra ? '<button class="btn" id="extraBtn" data-do="extra"' + (on ? '' : ' disabled') + '>' + esc(s.extra.label) + '</button>' : '') + (s.step ? '<button id="goBtn" data-do="go"' + (on && !fresh() ? '' : ' disabled') + '>' + esc(s.step.label) + '</button>' : ''));
   ['head', 'scroll', 'foot'].forEach(function(id){ document.getElementById(id).inert = menu && !!s.menu.length; });      // behind the open menu nothing can be pressed
   part('sheet', menu && s.menu.length ? '<div class="shade" data-do="close"><div class="sheet" role="dialog" aria-label="More buttons">' + s.menu.map(function(m){ var end = m.c === 'end'; return '<button class="btn' + (end ? (sure ? ' armed' : ' danger') : '') + '" data-menu="' + esc(m.c) + '">' + esc(end && sure ? 'Tap again: ' + m.label : m.label) + '</button>'; }).join('') + '<button class="btn" data-do="close">Close</button></div></div>' : '');
 }
@@ -177,7 +178,7 @@ function part(id, html){
 }
 function caseHtml(s, q){
   var ok = L.indexOf(q.answer), why = L.split('').filter(function(l){ return l !== q.answer && q.why[l]; });
-  return (whole ? '<div class="txt">' + esc(q.stem) + '</div>' : '') + '<p class="q">' + esc(q.lead) + '</p>' + (q.pic && whole ? '<p class="muted small">The picture is on the big screen.</p>' : '') + '<button class="lnk" data-do="whole" id="wholeBtn">' + (whole ? 'Only the question' : 'Read the whole case') + '</button>' +
+  return (whole ? '<div class="txt" id="stem">' + markHtml(q.stem, markSpans(q.stem, show ? highlightsOf(q) : []), 0) + '</div>' : '') + '<p class="q">' + esc(q.lead) + '</p>' + (q.pic && whole ? '<p class="muted small">The picture is on the big screen.</p>' : '') + '<button class="lnk" data-do="whole" id="wholeBtn">' + (whole ? 'Only the question' : 'Read the whole case') + '</button>' +
     (show ? '<div class="secret" id="secret"><h2>' + esc(q.answer) + '. ' + esc(q.options[ok]) + '</h2>' + (q.explain ? '<p class="txt' + (long ? '' : ' short') + '">' + esc(q.explain) + '</p>' : '') +
       (long && why.length ? '<p><b>Why not the others</b></p>' + why.map(function(l){ return '<p><b>' + l + '.</b> ' + esc(q.why[l]) + '</p>'; }).join('') : '') + (long && q.epic ? '<p class="small">The pictures are on the big screen.</p>' : '') + (q.objective ? '<p><b>Take-home:</b> ' + esc(q.objective) + '</p>' : '') +
       '<button class="lnk" data-do="long" id="longBtn">' + (long ? 'Shorter' : 'Full explanation') + '</button><button class="lnk" data-do="hide" id="hideBtn">Hide</button></div>'
@@ -198,6 +199,7 @@ document.addEventListener('click', function(e){
   if (a === 'close' && b.className === 'shade' && e.target !== b) return;
   if (m === 'end' && !sure) sure = true; else if (m) { doIt(m); menu = sure = false; }
   else if (a === 'go') { if (!fresh() && st.step) doIt(st.step.c); return; }
+  else if (a === 'clues') { if (st.clues) doIt('clues'); return; }
   else if (a === 'extra') { doIt(st.extra.c); return; }
   else if (a === 'menu') { menu = true; sure = false; } else if (a === 'close') menu = false;
   else if (a === 'show') show = true; else if (a === 'hide') show = long = false; else if (a === 'long') long = !long; else if (a === 'whole') whole = !whole;

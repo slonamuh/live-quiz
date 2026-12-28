@@ -32,7 +32,10 @@
     "Placeholder subtopic",
     "Placeholder entry one"
    ],
-   "concept": "Placeholder concept one"
+   "concept": "Placeholder concept one",
+   "highlights": [
+    "a picture under it"
+   ]
   },
   {
    "stem": "Test case two has six options.",

@@ -98,6 +98,15 @@ const WHY = {
   await E.waitForSelector('#checks.ok', { timeout: 3000 });
   assert(true, 'a complete case passes all checks');
 
+  log('Highlighted words');
+  const pick = words => E.$eval('#stemIn', (t, w) => { const i = t.value.indexOf(w); t.focus(); t.setSelectionRange(i, i + w.length); }, words);
+  await E.click('[data-act="mark"]'); await E.waitForSelector('text=First select the important words'); assert(!(await E.$('.markchip')), 'nothing selected: a hint, and nothing is marked');
+  await pick('decreased vibr'); await E.click('[data-act="mark"]'); await pick(' strict vegan diet '); await E.click('[data-act="mark"]');
+  assert((await E.$$eval('.markchip mark', m => m.map(x => x.textContent).join('|'))) === 'strict vegan diet|decreased vibr' && (await E.inputValue('#stemIn')) === STEM, 'selected words become highlights, in the order of the case; the case text does not change');
+  await E.fill('#stemIn', STEM.replace('strict vegan diet', 'plant diet')); await E.waitForSelector('.markchip.gone'); await E.waitForSelector('#checks >> text=is not in the case any more'); assert(true, 'words that were changed in the case are pointed out');
+  await E.locator('#marks').screenshot({ path: `${OUT}/94-highlights-gone.png` });
+  await E.fill('#stemIn', STEM); await E.waitForSelector('#checks.ok', { timeout: 3000 }); await E.screenshot({ path: `${OUT}/95-highlights-editor.png` }); await E.click('[data-munmark="1"]'); assert((await E.$$('.markchip')).length === 1, 'a highlight can be removed');
+
   log('Description, First Aid topic and concept');
   await E.fill('#descIn', 'Anemias: causes, laboratory patterns and neurologic signs.');
   assert((await E.$$eval('#dl0 option', os => os.map(o => o.value))).includes('Hematology and Oncology'), 'the chapter box suggests the First Aid chapters');
@@ -157,6 +166,7 @@ const WHY = {
   assert(saved.json.description === 'Anemias: causes, laboratory patterns and neurologic signs.' && saved.json.questions.every(q => JSON.stringify(q.topic) === '["Hematology and Oncology","Anemias","Vitamin B12 deficiency"]' && q.concept.startsWith('B12 deficiency')),
     'the description, topic path and concept are saved (a duplicated case keeps them)');
   assert(q2.options.length === 4 && q2.answer === 'A' && q2.options[0] === 'Cobalamin' && JSON.stringify(Object.keys(q2.why)) === '["B","C","D"]' && q2.why.B === WHY[1], 'answer letter and “why not” keys follow the edited options');
+  assert(saved.json.questions.every(q => JSON.stringify(q.highlights) === '["strict vegan diet"]'), 'the highlighted words are saved, and a duplicated case keeps them');
   const tool = checkWithTool(saved.file);
   assert(tool.errors.length === 0, 'the repository checker accepts the saved file');
   assert((await E.textContent('#status')).includes('Downloaded'), 'the status says where the file went');
